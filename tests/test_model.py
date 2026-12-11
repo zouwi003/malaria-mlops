@@ -5,6 +5,7 @@ Ils lisent les rapports (reports/*.json, suivis par Git) et le modèle TFLite
 """
 
 import json
+import os
 
 import pytest
 from PIL import Image
@@ -46,6 +47,10 @@ def test_perte_tflite_sous_le_seuil(export):
     assert export["perte_accuracy"] <= PARAMS["export"]["max_accuracy_drop"]
 
 
+# En CI, le .tflite est un mini-modèle (100 images par classe, 2 epochs) :
+# il n'a pas à bien classer les exemples. Ce test n'a de sens qu'avec le vrai modèle.
+@pytest.mark.skipif(os.environ.get("MODE_CI_MINI") == "1",
+                    reason="CI en mode mini : le .tflite n'est pas le vrai modèle")
 def test_tflite_reconnait_les_exemples():
     """Le modèle servi par l'API classe correctement les 2 images d'exemple."""
     from src.predict import predire

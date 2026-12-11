@@ -1,0 +1,87 @@
+# =============================================================
+# CI (intégration continue) : à chaque push et à chaque Pull Request,
+# GitHub lance un ordinateur neuf (un « runner ») et vérifie que le
+# projet fonctionne toujours. Si une étape échoue -> croix rouge.
+#
+# Pas de stockage DVC en ligne (décision D2) : on ne peut pas faire
+# « dvc pull ». On REJOUE donc tout le pipeline en MODE MINI
+# (100 images par classe, 2 epochs) : c'est un test du CODE, pas
+# un vrai entraînement. La qualité du VRAI modèle est vérifiée sur
+# reports/metrics.json, committé après l'entraînement complet.
+# =============================================================
+name: CI
+
+on:
+  push:
+    branches: ["**"]          # toutes les branches
+  pull_request:
+    branches: [main]          # les PR qui visent main
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TF_CPP_MIN_LOG_LEVEL: "2"
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip                       # garde les paquets entre deux exécutions
+          cache-dependency-path: requirements*.txt
+
+      - name: Installer les dépendances
+        run: pip install -r requirements-dev.txt
+
+      - name: Vérifier le style du code (ruff)
+        run: ruff check src/ tests/
+
+      # Les 353 Mo d'images sont gardés en cache : pas de re-téléchargement à chaque fois.
+      - name: Cache des images du NIH
+        uses: actions/cache@v4
+        with:
+          path: data/raw/cell_images
+          key: nih-cell-images-v1
+
+      - name: Passer en mode mini (params.yaml modifié UNIQUEMENT sur le runner)
+        run: |
+          python - <<'EOF'
+          import yaml
+          p = yaml.safe_load(open("params.yaml", encoding="utf-8"))
+          p["data"]["max_per_class"] = 100           # 200 images au lieu de 27 558
+          p["drift"]["n_images"] = 50
+          p["model"]["epochs"] = 2
+          p["model"]["fine_tune_epochs"] = 1
+          p["runtime"]["threads"] = 4                # le runner a 4 cœurs
+          # Mini-modèle forcément mauvais : on n'applique pas la porte sur lui.
+          p["quality_gate"] = {"min_recall": 0.0, "min_accuracy": 0.0}
+          p["export"]["max_accuracy_drop"] = 1.0
+          yaml.safe_dump(p, open("params.yaml", "w", encoding="utf-8"),
+                         allow_unicode=True, sort_keys=False)
+          print("MODE MINI :", p["data"], p["model"], sep="\n")
+          EOF
+
+      - name: Rejouer tout le pipeline DVC (mode mini)
+        run: dvc repro
+
+      # On remet les VRAIS paramètres et les VRAIES métriques (celles du modèle
+      # entraîné en entier et committé) avant de tester la qualité.
+      - name: Restaurer params.yaml et les rapports committés
+        run: git checkout -- params.yaml reports/
+
+      - name: Porte de qualité du vrai modèle (reports/metrics.json committé)
+        run: python -m src.porte_qualite
+
+      - name: Tests automatiques
+        env:
+          MODE_CI_MINI: "1"                  # signale aux tests que le .tflite est le mini-modèle
+        run: pytest -v
+
+      # Construit l'image Docker si le Dockerfile existe (il arrive à la séance 7).
+      - name: Construire l'image Docker
+        if: hashFiles('Dockerfile') != ''
+        run: docker build -t malaria-api:ci .

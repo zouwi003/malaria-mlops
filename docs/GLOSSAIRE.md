@@ -79,4 +79,9 @@
 | **GitHub Release** | Une « version publiée » d'un dépôt GitHub, liée à un tag, à laquelle on peut joindre des fichiers. | Release `v1.0.0` avec `malaria.tflite` en pièce jointe (séance 7). |
 | **Token** | Un « mot de passe pour programmes ». Secret : jamais dans Git ni sur une capture. | Le token de `gh auth login` (séance 7) ; dans la CI/CD, `GITHUB_TOKEN` fourni automatiquement par GitHub. |
 | **dvc push / dvc pull** | `push` envoie les données du cache vers le remote ; `pull` les récupère depuis le remote. | `dvc push` vers `~/dvc-storage` (séance 5) ; `dvc pull` pour revenir à une ancienne version (séance 8). |
+| **CI (intégration continue)** | À chaque envoi de code, un robot vérifie automatiquement que tout fonctionne encore (pipeline, tests, Docker). | `.github/workflows/ci.yml`. |
+| **GitHub Actions / workflow / runner** | Le service de GitHub qui exécute les automatisations. Un *workflow* est un fichier de recette ; le *runner* est l'ordinateur neuf, prêté par GitHub, qui l'exécute. | Le workflow « CI » tourne sur un runner `ubuntu-latest`. |
+| **Mode mini (smoke test)** | Faire tourner tout le pipeline sur un tout petit échantillon, juste pour vérifier que le code marche, pas pour obtenir un bon modèle. | En CI : 100 images par classe, 2 epochs. |
+| **Pull Request (PR)** | Une demande pour intégrer une branche dans `main`. On y discute, on compare les résultats, et la CI vérifie avant la fusion. | PR `feature/mobilenet` → `main`. |
+| **Merge (fusion)** | Intégrer les changements d'une branche dans une autre. | Fusion de la PR MobileNetV2 dans `main`. |
 | **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |
