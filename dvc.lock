@@ -1,0 +1,73 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m src.download_data
+    deps:
+    - path: src/download_data.py
+      hash: md5
+      md5: 9976995acdb5394c5199f3cd6ff64da0
+      size: 3208
+    params:
+      params.yaml:
+        data.raw_dir: data/raw/cell_images
+        data.url: https://data.lhncbc.nlm.nih.gov/public/Malaria/cell_images.zip
+    outs:
+    - path: data/raw/cell_images
+      hash: md5
+      md5: 66999315fe099c72be81b64a2099bdf1.dir
+      size: 350952589
+      nfiles: 27560
+  validate:
+    cmd: python -m src.validate_data
+    deps:
+    - path: data/raw/cell_images
+      hash: md5
+      md5: 66999315fe099c72be81b64a2099bdf1.dir
+      size: 350952589
+      nfiles: 27560
+    - path: src/config.py
+      hash: md5
+      md5: 8d055c72d69babe4d2a1c00260f9c9d7
+      size: 3924
+    - path: src/validate_data.py
+      hash: md5
+      md5: 3f9a35f6a667604b4b6fdc73ba757cba
+      size: 8792
+    outs:
+    - path: reports/data_validation.json
+      hash: md5
+      md5: e191794049f1d019e41a9b4cc18910d8
+      size: 739
+  split:
+    cmd: python -m src.split_data
+    deps:
+    - path: data/raw/cell_images
+      hash: md5
+      md5: 66999315fe099c72be81b64a2099bdf1.dir
+      size: 350952589
+      nfiles: 27560
+    - path: reports/data_validation.json
+      hash: md5
+      md5: e191794049f1d019e41a9b4cc18910d8
+      size: 739
+    - path: src/config.py
+      hash: md5
+      md5: 8d055c72d69babe4d2a1c00260f9c9d7
+      size: 3924
+    - path: src/split_data.py
+      hash: md5
+      md5: a746108dffbaf88ab91066992bbc4ee5
+      size: 5353
+    params:
+      params.yaml:
+        data.max_per_class:
+        data.production_pool_size: 0.1
+        data.random_state: 42
+        data.test_size: 0.15
+        data.val_size: 0.15
+    outs:
+    - path: data/splits
+      hash: md5
+      md5: 39ee106d275cd2fc38ca46d679fbf71b.dir
+      size: 2417534
+      nfiles: 4

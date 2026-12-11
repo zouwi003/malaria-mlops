@@ -39,4 +39,13 @@
 | **Cache DVC** | Le « coffre » où DVC garde une copie de chaque version des données, rangée par empreinte. | `.dvc/cache/`. |
 | **Hardlink (lien physique)** | Un deuxième nom pour le même fichier sur le disque : deux chemins, une seule copie des données. | Une image de `data/raw/` et son entrée dans `.dvc/cache/`. |
 | **Symlink (lien symbolique)** | Un « raccourci » qui pointe vers un autre fichier. Utilisé si le hardlink est impossible. | Repli automatique de DVC. |
+| **Fuite de données (data leakage)** | Quand une information du test « fuit » dans l'entraînement : le score de test est trop beau et ne reflète pas la réalité. | Un même patient dans train et test : le modèle reconnaît le patient, pas le parasite. |
+| **Découpage par patient (split groupé)** | Découper les données en gardant toutes les images d'un patient dans un seul jeu. | `split_data.py` : 200 patients répartis entre train, val, test et production_pool. |
+| **Pli (fold) / StratifiedGroupKFold** | Outil de scikit-learn qui découpe en « plis » en gardant chaque patient entier (groupe) et la même proportion infectées/saines (stratification). | `separer_par_patient()` dans `split_data.py`. |
+| **MD5** | Un algorithme qui calcule une empreinte (hash) de 32 caractères. Deux fichiers identiques ont la même empreinte MD5. | Détection des doublons dans `validate_data.py`. |
+| **Code de sortie** | Le nombre qu'un programme renvoie en se terminant : 0 = succès, autre chose = échec. DVC et la CI s'en servent pour s'arrêter en cas de problème. | `validate_data.py` renvoie 1 si une règle bloquante échoue. |
+| **dvc repro** | « Reproduire » : DVC exécute les étapes du pipeline qui ne sont pas à jour, dans le bon ordre. | `dvc repro download`, puis `dvc repro`. |
+| **dvc.lock** | Fichier écrit par DVC après chaque exécution : il note l'empreinte exacte de chaque dépendance, paramètre et sortie. C'est la « photo » du pipeline, committée dans Git. | Créé à la séance 2 après le premier `dvc repro`. |
+| **DAG** | Graphe orienté sans cycle : le dessin des étapes et de leurs dépendances, sans retour en arrière possible. | `dvc dag` affiche `download → validate → split`. |
+| **Linter** | Un outil qui relit le code automatiquement pour trouver les erreurs et les mauvaises pratiques. | `ruff check src/`. |
 | **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |

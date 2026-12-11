@@ -80,3 +80,62 @@
 - *Pourquoi ne pas mettre les images dans Git ?* → Git est fait pour de petits fichiers texte ; des centaines de Mo d'images le rendraient très lent. DVC les stocke à part, et Git ne garde que leurs empreintes.
 - *Pourquoi deux fichiers requirements ?* → L'image Docker n'a besoin que de servir le modèle : sans TensorFlow, elle est beaucoup plus légère et démarre plus vite.
 - *À quoi sert params.yaml si on pourrait écrire les valeurs dans le code ?* → Un seul endroit pour tout régler, et DVC détecte les changements pour relancer seulement les étapes concernées (et `dvc params diff` permet de comparer deux expériences).
+
+---
+
+## Séance 2 — Données : téléchargement, validation, découpage par patient (2026-12-11)
+
+**Objectif :** récupérer les images, vérifier leur qualité et les découper par patient, le tout piloté par DVC.
+
+**Ce qu'on a fait :**
+- Analyse des vrais noms de fichiers AVANT d'écrire le code (lecture du seul « sommaire » du zip, 4 Mo sur 353 Mo) : 19 variantes de suffixe trouvées (`thinF`, `_ThinF`, `thin_original`, `thinOriginalOlympusCX21`…).
+- Écriture de `config.py`, `download_data.py`, `validate_data.py`, `split_data.py`.
+- Tests sur une copie du projet avec de fausses images : déséquilibre, fichier vide, image tronquée → la validation échoue bien (code 1) ; données correctes → OK.
+- Activation des étapes `download`, `validate`, `split` dans `dvc.yaml` ; exécution avec `dvc repro`.
+- Correction du `.gitignore` (règle `/data/` remplacée par `data/**/*.png` et `data/**/*.csv`) pour que les `.gitignore` écrits par DVC soient committés.
+
+**Fichiers créés/modifiés :**
+- `src/config.py` → lecture de `params.yaml`, chemins, classes (Uninfected = 0, Parasitized = 1), `extraire_patient_id()`.
+- `src/download_data.py` → téléchargement avec barre de progression, décompression, pas de retéléchargement si les données sont là.
+- `src/validate_data.py` → 7 règles bloquantes + doublons MD5 en avertissement ; écrit `reports/data_validation.json` ; code de sortie 1 si échec.
+- `src/split_data.py` → découpage par patient avec `StratifiedGroupKFold` ; vérifie l'absence de patient partagé ; écrit `data/splits/*.csv`.
+- `dvc.yaml` → 3 étapes actives ; `download` ne dépend pas de `config.py` (éviter de retélécharger 350 Mo pour rien).
+- `.gitignore` → voir ci-dessus.
+- `dvc.lock` → créé par DVC (empreintes de toutes les entrées/sorties).
+- `data/.gitignore`, `data/raw/.gitignore` → écrits par DVC.
+
+**Commandes clés :**
+- `dvc repro download` → lance seulement l'étape de téléchargement (et ce qui la précède).
+- `dvc repro` → lance toutes les étapes qui ne sont pas à jour.
+- `dvc repro -f -s split` → `-f` force la relance, `-s` lance uniquement cette étape.
+- `dvc dag` → dessine le graphe des étapes.
+- `dvc status` → dit si le pipeline est à jour.
+
+**Résultats :**
+- 27 558 images (13 779 par classe), déséquilibre 0 %, 2 fichiers ignorés (Thumbs.db), 0 vide, 0 illisible, 0 non RGB, 0 doublon.
+- 200 patients, aucun nom au format inattendu. Dimensions : 46–394 px de large, 40–385 px de haut.
+- Découpage : train 18 289 (66,4 %, 133 patients), val 3 030 (11,0 %, 22), test 3 545 (12,9 %, 25), production_pool 2 694 (9,8 %, 20) ; ~50 % d'infectées dans chaque jeu ; **0 patient partagé** sur les 6 paires.
+- Cache DVC en hardlink : chaque image a 2 liens physiques → 391 Mo stockés une seule fois.
+
+**Captures :** S2-01_telechargement.png, S2-02_dossier_images.png, S2-03_exemples_cellules.png, S2-04_validation.png, S2-05_split_patients.png, S2-06_dvc_dag.png, S2-07_gitignore_dvc.png
+
+**Problèmes rencontrés et solutions :**
+- Noms de fichiers très variés (19 formats) → règle « préfixe avant `_IMG`, coupé avant `thin`, en majuscules », vérifiée sur les 27 558 vrais noms : 200 patients, aucune collision (ex. `C47P8` photographié avec 2 microscopes → bien regroupé).
+- pandas 3 : `groupby().apply()` retire la colonne de regroupement → remplacé par `pd.concat` de tirages par classe.
+- `ruff` a signalé `except Exception` (cacherait nos propres bugs) → remplacé par les erreurs précises de Pillow.
+- `.gitignore` avec `/data/` aurait caché les `.gitignore` écrits par DVC → règle remplacée.
+- Proportions val/test (11 % et 12,9 %) inférieures aux 15 % demandés : normal, on découpe des patients de tailles très différentes (65 à 702 images).
+- Relancer `python -m src.split_data` directement échouerait : les CSV sont reliés au cache (hardlink) et protégés en lecture seule → utiliser `dvc repro -f`.
+
+**🎤 À dire en présentation :**
+- « Les données viennent du NIH : 27 558 images de cellules, parfaitement équilibrées entre infectées et saines. »
+- « Avant tout entraînement, une étape de validation contrôle 7 règles ; si l'une échoue, le pipeline s'arrête grâce au code de sortie 1. »
+- « Le découpage se fait par patient et non par image : sinon le modèle reconnaîtrait le patient au lieu du parasite, et le score de test serait faussement bon. »
+- « J'ai extrait l'identifiant patient du nom de fichier, après avoir analysé les 19 formats de noms réels : on obtient 200 patients, et je vérifie automatiquement qu'aucun n'est dans deux jeux. »
+- « 10 % des patients sont mis de côté pour simuler la production : ils ne servent jamais à l'entraînement. »
+- « Grâce à la graine 42 et à DVC, relancer le pipeline redonne exactement le même découpage. »
+
+**Questions possibles du jury :**
+- *Pourquoi vos jeux de validation et de test ne font-ils pas exactement 15 % ?* → On découpe des patients entiers, qui ont entre 65 et 702 images ; impossible de tomber pile. L'important est qu'aucun patient ne soit partagé et que la proportion d'infectées reste ~50 %.
+- *Comment savez-vous que l'identifiant patient est fiable ?* → Testé sur les 27 558 vrais noms : 200 identifiants, aucune collision, aucun format inattendu (compté dans le rapport de validation).
+- *Que se passe-t-il si une image est corrompue ?* → La règle « toutes_lisibles » échoue, le script renvoie le code 1 et DVC arrête le pipeline avant le découpage (testé).

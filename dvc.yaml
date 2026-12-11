@@ -10,51 +10,54 @@
 # "dvc repro" compare tout ça avec dvc.lock et ne relance que
 # les étapes dont quelque chose a changé.
 #
-# Pour l'instant aucun script n'existe : les étapes sont en
-# commentaire. On les activera une par une, séance après séance.
+# Les étapes encore en commentaire seront activées quand
+# leur script existera (séances 3 et 4).
 # =============================================================
 
-stages: {}   # vide pour l'instant ; remplacé dès la séance 2
+stages:
 
-#   # 1) Téléchargement et décompression des images
-#   download:
-#     cmd: python -m src.download_data
-#     deps:
-#       - src/download_data.py
-#       - src/config.py
-#     params:
-#       - data.url
-#       - data.raw_dir
-#     outs:
-#       - data/raw/cell_images
-#
-#   # 2) Contrôle qualité des images (code de sortie 1 = pipeline stoppé)
-#   validate:
-#     cmd: python -m src.validate_data
-#     deps:
-#       - src/validate_data.py
-#       - data/raw/cell_images
-#     metrics:
-#       - reports/data_validation.json:
-#           cache: false          # petit JSON : gardé dans Git
-#
-#   # 3) Découpage PAR PATIENT : production_pool + train/val/test
-#   split:
-#     cmd: python -m src.split_data
-#     deps:
-#       - src/split_data.py
-#       - src/config.py
-#       - data/raw/cell_images
-#       - reports/data_validation.json   # oblige à valider AVANT de découper
-#     params:
-#       - data.max_per_class
-#       - data.production_pool_size
-#       - data.val_size
-#       - data.test_size
-#       - data.random_state
-#     outs:
-#       - data/splits
-#
+  # 1) Téléchargement et décompression des images
+  download:
+    cmd: python -m src.download_data
+    deps:
+      - src/download_data.py
+      # (pas src/config.py : le modifier ne doit pas relancer 350 Mo de téléchargement)
+    params:
+      - data.url
+      - data.raw_dir
+    outs:
+      - data/raw/cell_images
+
+  # 2) Contrôle qualité des images (code de sortie 1 = pipeline stoppé)
+  validate:
+    cmd: python -m src.validate_data
+    deps:
+      - src/validate_data.py
+      - src/config.py
+      - data/raw/cell_images
+    metrics:
+      - reports/data_validation.json:
+          cache: false          # petit JSON : gardé dans Git
+
+  # 3) Découpage PAR PATIENT : production_pool + train/val/test
+  split:
+    cmd: python -m src.split_data
+    deps:
+      - src/split_data.py
+      - src/config.py
+      - data/raw/cell_images
+      - reports/data_validation.json   # oblige à valider AVANT de découper
+    params:
+      - data.max_per_class
+      - data.production_pool_size
+      - data.val_size
+      - data.test_size
+      - data.random_state
+    outs:
+      - data/splits
+
+  # ---- Étapes suivantes : activées aux séances 3 et 4 ----
+
 #   # 4) Simulation d'un "nouveau microscope" (images sombres et floues)
 #   make_drift:
 #     cmd: python -m src.make_drift

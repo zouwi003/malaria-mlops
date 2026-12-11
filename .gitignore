@@ -18,7 +18,12 @@ __pycache__/
 .ruff_cache/
 
 # --- Données : suivies par DVC, jamais par Git ---
-/data/
+# Pas de règle "/data/" ici : DVC écrit lui-même un .gitignore dans
+# chaque dossier qu'il gère (ex. data/raw/.gitignore contient /cell_images).
+# Ces .gitignore DOIVENT être committés : si on ignorait tout /data/,
+# Git ne les verrait plus. Le filet de sécurité reste sur les extensions :
+data/**/*.png
+data/**/*.csv
 
 # --- Modèles : suivis par DVC ---
 *.keras
