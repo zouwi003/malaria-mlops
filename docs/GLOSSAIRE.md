@@ -84,4 +84,11 @@
 | **Mode mini (smoke test)** | Faire tourner tout le pipeline sur un tout petit échantillon, juste pour vérifier que le code marche, pas pour obtenir un bon modèle. | En CI : 100 images par classe, 2 epochs. |
 | **Pull Request (PR)** | Une demande pour intégrer une branche dans `main`. On y discute, on compare les résultats, et la CI vérifie avant la fusion. | PR `feature/mobilenet` → `main`. |
 | **Merge (fusion)** | Intégrer les changements d'une branche dans une autre. | Fusion de la PR MobileNetV2 dans `main`. |
+| **Dockerfile** | La recette pour construire une image Docker, ligne par ligne (base, dépendances, fichiers copiés, commande de démarrage). | `Dockerfile` à la racine. |
+| **Conteneur** | Une image Docker en train de tourner : un petit environnement isolé qui contient l'API et tout ce qu'il lui faut. | `docker run -d -p 5000:5000 malaria-api:1.0`. |
+| **Couche (layer) / cache Docker** | Chaque ligne du Dockerfile crée une couche ; Docker réutilise celles qui n'ont pas changé, d'où des reconstructions rapides. | `requirements.txt` copié AVANT le code. |
+| **Tag Git** | Une étiquette permanente posée sur un commit pour marquer une version. | `v1.0.0`, `v1.1.0`. |
+| **CD (déploiement continu)** | Publication automatique d'une nouvelle version dès qu'on la marque (ici, par un tag). | `.github/workflows/cd.yml`. |
+| **Registre d'images (ghcr.io)** | Un « GitHub pour images Docker » : on y publie les images, et n'importe qui peut les télécharger avec `docker pull`. | `ghcr.io/zouwi003/malaria-mlops:1.0.0`. |
+| **Test de fumée (smoke test)** | Vérification minimale qu'une chose démarre et répond, avant d'aller plus loin. | La CD lance le conteneur et appelle `/health` avant de publier. |
 | **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |

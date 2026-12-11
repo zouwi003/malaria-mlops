@@ -1,0 +1,91 @@
+# =============================================================
+# CD (déploiement continu) : quand on pousse un tag de version
+# (ex. v1.0.0), GitHub construit l'image Docker et la publie sur
+# ghcr.io (le registre d'images de GitHub).
+#
+# Pas de stockage DVC en ligne (décision D2) : le modèle à déployer
+# est joint à la GitHub Release du tag. Avant de l'utiliser, on
+# vérifie que son empreinte MD5 est EXACTEMENT celle notée dans
+# dvc.lock : on est sûr de publier le modèle entraîné et testé.
+# =============================================================
+name: CD
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read        # lire le dépôt et les Releases
+  packages: write       # publier l'image sur ghcr.io
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}     # ghcr.io/zouwi003/malaria-mlops
+      TAG: ${{ github.ref_name }}                 # ex. v1.0.0
+      GH_TOKEN: ${{ github.token }}               # jeton fourni automatiquement par GitHub
+    steps:
+      - name: Récupérer le code du tag
+        uses: actions/checkout@v4
+
+      - name: Lire le MD5 attendu dans dvc.lock
+        run: |
+          MD5_ATTENDU=$(python3 -c "
+          import yaml
+          lock = yaml.safe_load(open('dvc.lock'))
+          sortie = [o for o in lock['stages']['export']['outs'] if o['path'] == 'models/malaria.tflite'][0]
+          print(sortie['md5'])")
+          echo "MD5 attendu (dvc.lock) : $MD5_ATTENDU"
+          echo "MD5_ATTENDU=$MD5_ATTENDU" >> "$GITHUB_ENV"
+
+      # La Release est créée juste APRÈS le push du tag : on l'attend jusqu'à 10 minutes.
+      - name: Télécharger malaria.tflite depuis la Release du tag
+        run: |
+          mkdir -p models
+          for essai in $(seq 1 20); do
+            if gh release download "$TAG" --repo "${{ github.repository }}" \
+                 --pattern malaria.tflite --dir models --clobber; then
+              echo "Modèle téléchargé depuis la Release $TAG."
+              exit 0
+            fi
+            echo "Release $TAG pas encore disponible (essai $essai/20), nouvel essai dans 30 s..."
+            sleep 30
+          done
+          echo "ERREUR : aucune Release $TAG avec malaria.tflite."
+          exit 1
+
+      - name: Vérifier le MD5 du modèle (doit correspondre à dvc.lock)
+        run: |
+          MD5_RECU=$(md5sum models/malaria.tflite | cut -d' ' -f1)
+          echo "MD5 attendu : $MD5_ATTENDU"
+          echo "MD5 reçu    : $MD5_RECU"
+          if [ "$MD5_RECU" != "$MD5_ATTENDU" ]; then
+            echo "ERREUR : le modèle de la Release n'est PAS celui de dvc.lock. Publication annulée."
+            exit 1
+          fi
+          echo "MD5 conforme à dvc.lock : c'est bien le modèle entraîné et testé."
+
+      - name: Construire l'image
+        run: docker build -t "$IMAGE:${TAG#v}" -t "$IMAGE:latest" .
+
+      # Test de fumée : on démarre le conteneur et on vérifie qu'il répond.
+      - name: Vérifier que le conteneur répond
+        run: |
+          docker run -d --name essai -p 5000:5000 "$IMAGE:${TAG#v}"
+          for i in $(seq 1 15); do
+            curl -sf http://localhost:5000/health && exit 0
+            sleep 2
+          done
+          docker logs essai
+          exit 1
+
+      - name: Se connecter à ghcr.io
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Publier l'image (version + latest)
+        run: |
+          docker push "$IMAGE:${TAG#v}"
+          docker push "$IMAGE:latest"
+          echo "Image publiée : $IMAGE:${TAG#v}"
