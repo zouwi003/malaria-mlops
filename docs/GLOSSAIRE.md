@@ -71,4 +71,12 @@
 | **multipart/form-data** | La façon d'envoyer un fichier dans une requête HTTP (comme un formulaire web avec pièce jointe). | `curl -F "image=@examples/cellule_saine.png"`. |
 | **Port / localhost** | `localhost` = « cette machine » ; le port est le numéro de la « porte » sur laquelle le programme écoute. | `http://localhost:5000`. |
 | **curl** | Un outil en ligne de commande pour envoyer des requêtes HTTP, sans navigateur. | `curl http://localhost:5000/health`. |
+| **Test automatique** | Un petit programme qui vérifie qu'une partie du projet fait bien ce qu'elle doit faire, et qu'on peut relancer à chaque modification. | `tests/test_api.py` : un fichier texte doit donner 400. |
+| **pytest** | L'outil Python qui trouve et lance tous les tests (les fonctions `test_...`) puis affiche le bilan. | `pytest -v` : 33 tests passent. |
+| **Fixture** | Une préparation que pytest fournit à un test (un client d'API, un dossier temporaire…). | `client` dans `test_api.py`, `tmp_path` (dossier jetable). |
+| **parametrize** | Lancer le même test avec plusieurs valeurs différentes. | `test_colonnes_des_splits` lancé pour les 4 CSV. |
+| **Remote DVC (stockage distant)** | L'endroit où DVC envoie une copie des données et des modèles (comme GitHub pour le code). Peut être en ligne ou un simple dossier. | `stockage` → dossier `~/dvc-storage` (DagsHub étant fermé aux nouveaux comptes). |
+| **GitHub Release** | Une « version publiée » d'un dépôt GitHub, liée à un tag, à laquelle on peut joindre des fichiers. | Release `v1.0.0` avec `malaria.tflite` en pièce jointe (séance 7). |
+| **Token** | Un « mot de passe pour programmes ». Secret : jamais dans Git ni sur une capture. | Le token de `gh auth login` (séance 7) ; dans la CI/CD, `GITHUB_TOKEN` fourni automatiquement par GitHub. |
+| **dvc push / dvc pull** | `push` envoie les données du cache vers le remote ; `pull` les récupère depuis le remote. | `dvc push` vers `~/dvc-storage` (séance 5) ; `dvc pull` pour revenir à une ancienne version (séance 8). |
 | **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |

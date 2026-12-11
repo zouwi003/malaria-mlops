@@ -20,6 +20,24 @@
 
 ---
 
+### D2 — Stockage DVC local + GitHub Release, au lieu de DagsHub (2026-12-11, séance 5)
+
+**Contexte :** le plan prévoyait DagsHub comme stockage DVC en ligne (pour que la CI puisse faire `dvc pull`). Au moment de créer le compte : « Registration is closed — New accounts cannot be created at this time ».
+
+**Décision :**
+1. Stockage DVC **local** `~/dvc-storage`, exactement comme dans l'énoncé du professeur.
+2. **CI** : rejoue le pipeline en **mode mini** (100 images par classe, 2 epochs) pour vérifier que le code fonctionne de bout en bout, sans porte de qualité sur ce mini-modèle ; puis `pytest` et `docker build`. La porte de qualité du vrai modèle est testée sur le `reports/metrics.json` committé.
+3. **CD** (tag `v*`) : télécharge `malaria.tflite` depuis la **GitHub Release** du tag, vérifie que son **MD5 est celui de `dvc.lock`**, puis construit et publie l'image Docker.
+
+**Justification :**
+- Aucun service tiers supplémentaire : GitHub suffit (code, CI/CD, Release, registre d'images).
+- Le MD5 de `dvc.lock` garantit que l'image publiée contient **exactement** le modèle entraîné et testé (traçabilité DVC conservée).
+- La CI teste toujours tout le code (pipeline, tests, Docker), seulement sur un petit échantillon.
+
+**Limites assumées :** `~/dvc-storage` est sur le même disque que le projet (pas une sauvegarde en cas de panne) ; la CI ne peut pas refaire le vrai entraînement ; un autre PC ne peut pas faire `dvc pull` sans copie du dossier de stockage.
+
+---
+
 ## Séance 1 — Mise en place (2026-12-11)
 
 **Objectif :** préparer l'atelier : arborescence, dépendances, paramètres, Git, DVC et dépôt GitHub.

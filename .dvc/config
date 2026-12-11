@@ -1,2 +1,6 @@
 [cache]
     type = "hardlink,symlink"
+[core]
+    remote = stockage
+['remote "stockage"']
+    url = /home/nanazou/dvc-storage

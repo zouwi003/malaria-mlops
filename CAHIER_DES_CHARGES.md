@@ -32,7 +32,7 @@ Ce projet reprend l'architecture du projet du professeur (`lung-tumor-mlops` : p
 | Dossier du projet | `~/projets/malaria-mlops` (jamais dans `/mnt/c`) |
 | Python | 3.12, environnement virtuel `venv/` |
 | Outils | Git, DVC 3.x, Docker Desktop (intégration WSL) |
-| Comptes | GitHub, DagsHub (stockage DVC en ligne) |
+| Comptes | GitHub (code, CI/CD, Release du modèle, ghcr.io). DagsHub abandonné : création de comptes fermée (voir 2.2) |
 | Matériel | Intel i5-1135G7 (4 cœurs / 8 threads), 8 Go de RAM, Intel Iris Xe (**pas de GPU NVIDIA → entraînement sur CPU uniquement**), ~127 Go libres |
 | Configuration WSL | `.wslconfig` côté Windows : 4,8 Go de mémoire, 4 Go de swap, 8 threads (vérifié avec `free -h` et `nproc`) |
 | Ports | API sur **5000** (le port 8080 est occupé côté Windows) |
@@ -65,6 +65,17 @@ Ce projet reprend l'architecture du projet du professeur (`lung-tumor-mlops` : p
 **Règle de bascule vers Colab :** pendant le premier entraînement complet, si **la première epoch dépasse 8 minutes** ou si **l'entraînement plante par manque de mémoire**, on s'arrête et on passe sur Google Colab. Le notebook fera `git clone`, `dvc pull`, `dvc repro`, `dvc push`, `git push`, avec les tokens lus depuis les **Secrets Colab** (jamais écrits dans le notebook).
 
 **Avant chaque entraînement complet :** fermer Docker Desktop et le navigateur, brancher le PC sur secteur.
+
+### 2.2 Décision : stockage DVC local + GitHub Release (DagsHub indisponible)
+
+**Constat (séance 5) :** DagsHub affiche « Registration is closed » : impossible de créer un compte, donc pas de stockage DVC en ligne.
+
+**Décision :**
+1. **Stockage DVC local**, comme dans l'énoncé du professeur : `dvc remote add -d stockage ~/dvc-storage`.
+2. **CI** : comme GitHub n'a pas accès à ce dossier, elle rejoue le pipeline **en mode mini** (`max_per_class: 100`, 2 epochs) pour vérifier que le code fonctionne, **sans porte de qualité** sur ce mini-modèle ; puis `pytest` et `docker build`. La porte de qualité du vrai modèle est vérifiée sur le `reports/metrics.json` committé (issu du vrai entraînement).
+3. **CD** sur tag `v*` : télécharge `models/malaria.tflite` depuis la **GitHub Release** du tag, vérifie que son **MD5 correspond à celui de `dvc.lock`** (sinon échec), puis construit et publie l'image sur ghcr.io.
+
+**Limite assumée :** `~/dvc-storage` est sur le même disque que le projet : ce n'est pas une sauvegarde contre une panne du PC. La Release GitHub garde une copie en ligne du modèle déployé.
 
 ## 3. Données
 
@@ -102,9 +113,10 @@ La réserve de production n'est **jamais** utilisée pour l'entraînement de bas
 ### 4.3 Stockage et automatisation
 
 - **Git → GitHub :** code, `params.yaml`, `dvc.yaml`, `dvc.lock`, métriques JSON.
-- **DVC → DagsHub :** images, CSV de données, modèles.
-- **CI (GitHub Actions)** à chaque push/PR : `dvc pull` → `dvc status` → `pytest` → `docker build`. Pas de réentraînement complet en CI (trop long sur CPU) ; un *smoke test* d'entraînement sur un petit échantillon est autorisé.
-- **CD** sur tag `v*` : `dvc pull` → build → publication sur `ghcr.io/<utilisateur>/malaria-mlops`.
+- **DVC → stockage local `~/dvc-storage` :** images, CSV de données, modèles (DagsHub indisponible, voir 2.2).
+- **GitHub Release** (une par tag `v*`) : contient `malaria.tflite`, le modèle à déployer.
+- **CI (GitHub Actions)** à chaque push/PR : rejoue le pipeline en **mode mini** (`max_per_class: 100`, 2 epochs, porte de qualité désactivée pour ce mini-modèle) → `pytest` → `docker build`. La porte de qualité du vrai modèle est testée sur le `reports/metrics.json` committé. Pas de réentraînement complet en CI (trop long sur CPU).
+- **CD** sur tag `v*` : téléchargement de `malaria.tflite` depuis la Release du tag → **vérification du MD5 avec `dvc.lock`** → build → publication sur `ghcr.io/<utilisateur>/malaria-mlops`.
 
 ### 4.4 Arborescence cible
 
@@ -305,28 +317,26 @@ Chaque prédiction est ajoutée à `logs/predictions.csv` : horodatage, nom du f
 
 **Commit :** `Export TFLite et API Flask avec page d'upload`
 
-### Séance 5 — Tests et stockage DVC en ligne
+### Séance 5 — Tests et stockage DVC
 
-**Tâches :** les 3 fichiers de tests ; guider la création du dépôt DagsHub, configurer `dvc remote` (identifiants dans `.dvc/config.local`, jamais committés), `dvc push`.
+**Tâches :** les 3 fichiers de tests ; configurer le stockage DVC local (`dvc remote add -d stockage ~/dvc-storage`), `dvc push`. (DagsHub abandonné : voir 2.2.)
 
 | Capture | Ce qui doit être visible |
 |---|---|
 | S5-01_pytest_vert.png | `pytest -v` : tous les tests passent |
-| S5-02_dagshub_depot.png | Page DagsHub du dépôt |
-| S5-03_dvc_remote.png | `dvc remote list` (sans mot de passe à l'écran) |
+| S5-03_dvc_remote.png | `dvc remote list` + `cat .dvc/config` |
 | S5-04_dvc_push.png | Sortie de `dvc push` |
-| S5-05_dagshub_fichiers.png | Fichiers DVC visibles sur DagsHub |
+| S5-05_dvc_storage.png | Contenu de `~/dvc-storage` (dossiers nommés par empreinte) + taille (`du -sh`) |
 | S5-06_github_dvc_lock.png | `dvc.lock` sur GitHub (empreintes, pas les fichiers) |
 
-**Commit :** `Tests automatisés et stockage DVC sur DagsHub`
+**Commit :** `Tests automatisés et stockage DVC local`
 
 ### Séance 6 — Travail en équipe et CI
 
-**Tâches :** `ci.yml`, `pull_request_template.md` ; ajout des secrets DagsHub dans GitHub ; branche `feature/mobilenet` (`type: mobilenet_v2`), `dvc repro`, comparaison, Pull Request.
+**Tâches :** `ci.yml` (pipeline en mode mini + `pytest` + `docker build`), `pull_request_template.md` ; branche `feature/mobilenet` (`type: mobilenet_v2`), `dvc repro`, comparaison, Pull Request.
 
 | Capture | Ce qui doit être visible |
 |---|---|
-| S6-01_secrets_github.png | Settings → Secrets : noms des secrets (valeurs masquées) |
 | S6-02_ci_verte_main.png | Onglet Actions : CI verte sur `main` |
 | S6-03_branche.png | `git checkout -b feature/mobilenet` + barre d'état VS Code |
 | S6-04_params_metrics_diff.png | `dvc params diff` et `dvc metrics diff` |
@@ -340,7 +350,7 @@ Chaque prédiction est ajoutée à `logs/predictions.csv` : horodatage, nom du f
 
 ### Séance 7 — Docker et CD
 
-**Tâches :** `Dockerfile`, `cd.yml` ; tag `v1.0.0`.
+**Tâches :** `Dockerfile`, `cd.yml` ; installation de `gh` (GitHub CLI) ; tag `v1.0.0` + GitHub Release contenant `malaria.tflite` (`gh release create`).
 
 | Capture | Ce qui doit être visible |
 |---|---|
@@ -348,6 +358,8 @@ Chaque prédiction est ajoutée à `logs/predictions.csv` : horodatage, nom du f
 | S7-02_docker_run.png | `docker run` + `docker ps` |
 | S7-03_docker_curl.png | `curl /predict` sur le conteneur |
 | S7-04_tag_push.png | `git tag -a v1.0.0` + `git push origin v1.0.0` |
+| S7-04b_github_release.png | Page de la GitHub Release v1.0.0 avec `malaria.tflite` en pièce jointe |
+| S7-04c_cd_md5.png | Log de la CD : « MD5 conforme à dvc.lock » |
 | S7-05_cd_verte.png | Onglet Actions : CD verte |
 | S7-06_package_public.png | Page du package ghcr.io avec le badge Public |
 | S7-07_docker_pull_prod.png | `docker pull` + `docker run` de l'image publiée + `curl` |
@@ -388,8 +400,8 @@ Chaque prédiction est ajoutée à `logs/predictions.csv` : horodatage, nom du f
 1. **Vraies données (images)** au lieu de données synthétiques générées.
 2. **Étape `split` par patient** ajoutée, pour éviter une fuite de données.
 3. **Étape `export` TFLite** ajoutée, pour un modèle léger utilisable sur le terrain.
-4. **Stockage DVC sur DagsHub** au lieu d'un dossier local, nécessaire pour la CI.
-5. **La CI ne réentraîne pas** (27 000 images sur un runner CPU = trop long) : elle fait `dvc pull` puis vérifie, comme le suggère l'énoncé (« avec un stockage en ligne, on utiliserait plutôt dvc pull »).
+4. **Stockage DVC local, comme l'énoncé** (DagsHub prévu au départ, mais création de comptes fermée). Conséquence : le modèle déployé est publié dans une **GitHub Release**, et la CD vérifie son MD5 contre `dvc.lock`.
+5. **La CI ne réentraîne pas le vrai modèle** (27 000 images sur un runner CPU = trop long, et pas de stockage en ligne pour `dvc pull`) : elle rejoue le pipeline en **mode mini** pour tester le code, et la porte de qualité est vérifiée sur le `metrics.json` committé.
 6. **Dérive simulée** par un changement de microscope (images plus sombres et floues) au lieu d'un changement de population de patients.
 
 ## 9. Livrables
