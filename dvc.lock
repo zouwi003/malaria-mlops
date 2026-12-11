@@ -123,15 +123,15 @@ stages:
       size: 5548
     params:
       params.yaml:
-        data.include_production: false
+        data.include_production: true
         data.random_state: 42
         data.test_size: 0.15
         data.val_size: 0.15
     outs:
     - path: data/processed
       hash: md5
-      md5: 59393950f55d00d076e7a00bab30f3f2.dir
-      size: 2302993
+      md5: 27e687f8c6ea2858e9d804777384a297.dir
+      size: 2365874
       nfiles: 3
   train:
     cmd: python -m src.train

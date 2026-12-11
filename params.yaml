@@ -14,7 +14,7 @@ data:
   production_pool_size: 0.10   # 10 % des patients mis de côté pour simuler la "production"
   val_size: 0.15               # 15 % pour la validation (réglage pendant l'entraînement)
   test_size: 0.15              # 15 % pour le test final (jamais vu pendant l'entraînement)
-  include_production: false    # true = réentraîner en ajoutant le lot de production
+  include_production: true    # true = réentraîner en ajoutant le lot de production
   random_state: 42             # graine du hasard : même découpage à chaque exécution
 
 drift:
