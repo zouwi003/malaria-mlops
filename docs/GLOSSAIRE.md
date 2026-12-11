@@ -1,0 +1,42 @@
+# Glossaire du projet malaria-mlops
+
+> Chaque terme technique rencontré pendant le projet, expliqué simplement,
+> avec un exemple tiré du projet. Classé par ordre d'apparition.
+
+| Terme | Explication simple | Exemple dans le projet |
+|---|---|---|
+| **MLOps** | Les outils et habitudes pour qu'un modèle d'IA soit reproductible, testé, livré et surveillé, et pas seulement « entraîné une fois ». | Toute la chaîne : DVC → API → tests → CI → Docker → CD → surveillance. |
+| **Pipeline** | Une suite d'étapes enchaînées : chaque étape utilise le résultat de la précédente, comme une chaîne de montage. | `download → validate → split → make_drift → assemble → train → export`. |
+| **Arborescence** | L'organisation des dossiers et des fichiers du projet, vue comme un arbre (dossiers = branches, fichiers = feuilles). | `src/` pour le code, `data/` pour les données, `tests/` pour les tests. |
+| **Package Python** | Un dossier de code Python qu'on peut importer. Le fichier `__init__.py` (même vide) indique à Python que ce dossier en est un. | `src/__init__.py` permet d'écrire `from src.config import ...`. |
+| **Dépendance** | Une bibliothèque externe dont notre code a besoin pour fonctionner. | Flask pour l'API, TensorFlow pour l'entraînement. |
+| **requirements.txt** | La « liste de courses » des dépendances : pip lit ce fichier et installe tout d'un coup. | `requirements.txt` (API) et `requirements-dev.txt` (développement). |
+| **Runtime** | Le moteur qui exécute un modèle déjà entraîné. Il ne sait pas entraîner, seulement prédire, donc il est beaucoup plus léger. | `ai-edge-litert` exécute `malaria.tflite` dans l'API. |
+| **Environnement virtuel (venv)** | Une « boîte » isolée qui contient un Python et ses bibliothèques, propre à un seul projet. Les versions installées ici n'interfèrent ni avec les autres projets ni avec le Python du système. | Le dossier `venv/` du projet (jamais envoyé sur GitHub). |
+| **pip** | L'outil qui télécharge et installe les bibliothèques Python. | `pip install -r requirements-dev.txt`. |
+| **YAML** | Un format de fichier texte lisible, avec des `clé: valeur` et une indentation par espaces pour ranger les sections. | `params.yaml`, `dvc.yaml`. |
+| **Hyperparamètre** | Un réglage choisi par nous avant l'entraînement (le modèle ne l'apprend pas tout seul). | `img_size`, `batch_size`, `learning_rate`. |
+| **Batch (lot)** | Le groupe d'images que le modèle traite en une fois avant de corriger ses poids. | `batch_size: 32`. |
+| **Epoch** | Un passage complet du modèle sur toutes les images d'entraînement. | `epochs: 10` = au maximum 10 passages. |
+| **Learning rate** | La taille des « pas » de correction à chaque batch. Trop grand : le modèle saute partout ; trop petit : il apprend très lentement. | `learning_rate: 0.001`, `fine_tune_lr: 0.00001`. |
+| **Early stopping** | Arrêt anticipé : on stoppe l'entraînement quand le score de validation ne s'améliore plus, et on garde la meilleure version. | `early_stopping_patience: 3`. |
+| **Transfer learning** | Réutiliser un modèle déjà entraîné sur des millions d'images (ImageNet) au lieu de partir de zéro. | `type: mobilenet_v2`. |
+| **Fine-tuning** | Après le transfer learning, « dégeler » les dernières couches du modèle pré-entraîné et les ajuster doucement à nos images. | `fine_tune_layers: 20`, `fine_tune_epochs: 3`. |
+| **Graine (random_state)** | Un nombre qui fixe le hasard : avec la même graine, on obtient exactement le même résultat aléatoire. | `random_state: 42`. |
+| **Thread** | Une « file de travail » du processeur. Notre i5 a 4 cœurs, chacun gère 2 threads = 8 au total. | `runtime.threads: 8`. |
+| **Stage (étape DVC)** | Une étape du pipeline décrite dans `dvc.yaml`, avec sa commande, ses dépendances et ses sorties. | `download`, `train`, `export`. |
+| **deps / outs** | `deps` : ce dont une étape a besoin ; `outs` : ce qu'elle produit. DVC relance une étape si une de ses `deps` a changé. | `train` dépend de `data/processed`, produit `models/malaria.keras`. |
+| **.gitignore** | La liste de ce que Git doit ignorer (ne jamais suivre ni envoyer sur GitHub). | `venv/`, `/data/`, `*.keras`, `logs/`. |
+| **Docker / image Docker** | Docker emballe une application avec tout ce dont elle a besoin (Python, bibliothèques, modèle) dans une « image », qui tourne pareil sur n'importe quelle machine. | L'image `malaria-api` (séance 7). |
+| **Contexte de build** | Le dossier envoyé à Docker quand on construit une image. | Tout `malaria-mlops/`, moins ce que liste `.dockerignore`. |
+| **.dockerignore** | La liste de ce qu'on n'envoie pas à Docker au moment du build. | `data/`, `venv/`, `.git/`, `tests/`. |
+| **README** | La « page d'accueil » du projet, affichée sur GitHub : à quoi il sert, comment l'installer et l'utiliser. | `README.md`. |
+| **Git** | Un outil qui garde l'historique de toutes les versions du code, comme des « points de sauvegarde » qu'on peut revoir ou restaurer. | Chaque séance se termine par un commit. |
+| **Dépôt (repository)** | Le dossier suivi par Git, avec tout son historique (rangé dans le dossier caché `.git/`). | `malaria-mlops`, en local puis sur GitHub. |
+| **Branche** | Une ligne de travail parallèle dans Git. `main` est la branche principale. | `main`, puis `feature/mobilenet` en séance 6. |
+| **DVC (Data Version Control)** | Le « Git des données » : il versionne les gros fichiers (images, modèles) sans les mettre dans Git, et exécute le pipeline. | `dvc init`, `dvc repro`, `dvc push`. |
+| **Hash (empreinte)** | Une courte suite de caractères calculée à partir du contenu d'un fichier. Si un seul octet change, l'empreinte change. | DVC range chaque image sous son empreinte MD5 dans le cache. |
+| **Cache DVC** | Le « coffre » où DVC garde une copie de chaque version des données, rangée par empreinte. | `.dvc/cache/`. |
+| **Hardlink (lien physique)** | Un deuxième nom pour le même fichier sur le disque : deux chemins, une seule copie des données. | Une image de `data/raw/` et son entrée dans `.dvc/cache/`. |
+| **Symlink (lien symbolique)** | Un « raccourci » qui pointe vers un autre fichier. Utilisé si le hardlink est impossible. | Repli automatique de DVC. |
+| **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |

@@ -1,0 +1,43 @@
+# =============================================================
+# .gitignore — ce que Git ne doit JAMAIS suivre
+# -------------------------------------------------------------
+# Git garde le CODE et les petits fichiers texte.
+# Les données lourdes (images, CSV) et les modèles sont gérés
+# par DVC, qui ajoutera aussi ses propres .gitignore.
+# Les lignes ci-dessous sont un "filet de sécurité".
+# =============================================================
+
+# --- Environnement Python ---
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# --- Caches des outils (recréés automatiquement) ---
+.pytest_cache/
+.ruff_cache/
+
+# --- Données : suivies par DVC, jamais par Git ---
+/data/
+
+# --- Modèles : suivis par DVC ---
+*.keras
+*.h5
+*.tflite
+
+# --- Archives téléchargées ---
+*.zip
+
+# --- Journal des prédictions de l'API (créé à l'exécution) ---
+logs/
+
+# --- Secrets : jamais dans Git ---
+.env
+# (les identifiants DagsHub iront dans .dvc/config.local,
+#  que DVC ignore déjà tout seul)
+
+# --- Fichiers parasites de Windows / VS Code ---
+Thumbs.db
+desktop.ini
+*:Zone.Identifier
+.vscode/

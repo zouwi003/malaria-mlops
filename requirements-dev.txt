@@ -1,0 +1,26 @@
+# =============================================================
+# Dépendances de développement (ton PC et la CI)
+# -------------------------------------------------------------
+# On reprend d'abord TOUT ce dont l'API a besoin, pour que
+# les tests de l'API tournent dans les mêmes conditions que
+# dans Docker. Puis on ajoute les outils d'entraînement,
+# de versionnage des données et de test.
+# =============================================================
+
+# 1) Tout ce que contient requirements.txt (l'API)
+-r requirements.txt
+
+# 2) Entraînement du modèle et conversion en TFLite
+tensorflow>=2.17
+
+# 3) Préparation des données et métriques
+pandas>=2.2           # lecture/écriture des CSV (train, val, test...)
+scikit-learn>=1.5     # découpage par patient (GroupShuffleSplit) + métriques
+tqdm>=4.66            # barre de progression du téléchargement
+
+# 4) Versionnage des données et des modèles
+dvc>=3.50
+
+# 5) Qualité du code
+pytest>=8.0           # tests automatiques
+ruff>=0.6             # vérification du style et des erreurs simples

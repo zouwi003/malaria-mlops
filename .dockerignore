@@ -1,0 +1,38 @@
+# =============================================================
+# .dockerignore — ce que Docker ne doit PAS recevoir au build
+# -------------------------------------------------------------
+# Au "docker build", tout le dossier est envoyé à Docker
+# (le "contexte"). On retire le lourd et l'inutile :
+# build plus rapide, image plus petite, aucun secret embarqué.
+# ATTENTION : on garde models/malaria.tflite et
+# reports/metrics.json, dont l'image a besoin.
+# =============================================================
+
+# --- Historique et configuration Git / DVC (peut contenir des secrets) ---
+.git/
+.github/
+.dvc/
+.dvcignore
+
+# --- Environnement et caches Python ---
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# --- Données : l'API n'en a pas besoin (des Go d'images) ---
+data/
+
+# --- Modèle Keras : seul le .tflite est servi ---
+models/*.keras
+models/*.h5
+
+# --- Ce qui ne sert pas à faire tourner l'API ---
+docs/
+tests/
+logs/
+*.md
+.env
+.vscode/

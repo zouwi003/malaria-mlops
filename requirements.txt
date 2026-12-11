@@ -1,0 +1,24 @@
+# =============================================================
+# Dépendances de l'API (installées dans l'image Docker)
+# -------------------------------------------------------------
+# On garde cette liste la plus courte possible : l'image Docker
+# n'a besoin QUE de servir le modèle, pas de l'entraîner.
+# Donc pas de TensorFlow ici (plus de 500 Mo) : on utilise
+# le runtime léger "ai-edge-litert" pour lire le .tflite.
+# =============================================================
+
+# Serveur web : routes /, /health, /predict, /metrics
+flask>=3.0
+
+# Lecture et préparation des images envoyées à l'API
+pillow>=10.0
+
+# Calculs sur les tableaux de pixels (normalisation, luminosité...)
+numpy>=1.26
+
+# Lecture de params.yaml (taille d'image, chemins...)
+pyyaml>=6.0
+
+# Runtime léger qui exécute le modèle malaria.tflite
+# (successeur de "tflite-runtime", maintenu par Google)
+ai-edge-litert>=1.0

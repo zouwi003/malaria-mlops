@@ -1,0 +1,112 @@
+# =============================================================
+# dvc.yaml — le PLAN du pipeline
+# -------------------------------------------------------------
+# Chaque étape (stage) dit :
+#   cmd    : la commande à lancer
+#   deps   : ce dont elle dépend (code, données)
+#   params : les valeurs de params.yaml qu'elle utilise
+#   outs   : ce qu'elle produit (stocké par DVC, pas par Git)
+#   metrics: ses fichiers de résultats (petits JSON gardés dans Git)
+# "dvc repro" compare tout ça avec dvc.lock et ne relance que
+# les étapes dont quelque chose a changé.
+#
+# Pour l'instant aucun script n'existe : les étapes sont en
+# commentaire. On les activera une par une, séance après séance.
+# =============================================================
+
+stages: {}   # vide pour l'instant ; remplacé dès la séance 2
+
+#   # 1) Téléchargement et décompression des images
+#   download:
+#     cmd: python -m src.download_data
+#     deps:
+#       - src/download_data.py
+#       - src/config.py
+#     params:
+#       - data.url
+#       - data.raw_dir
+#     outs:
+#       - data/raw/cell_images
+#
+#   # 2) Contrôle qualité des images (code de sortie 1 = pipeline stoppé)
+#   validate:
+#     cmd: python -m src.validate_data
+#     deps:
+#       - src/validate_data.py
+#       - data/raw/cell_images
+#     metrics:
+#       - reports/data_validation.json:
+#           cache: false          # petit JSON : gardé dans Git
+#
+#   # 3) Découpage PAR PATIENT : production_pool + train/val/test
+#   split:
+#     cmd: python -m src.split_data
+#     deps:
+#       - src/split_data.py
+#       - src/config.py
+#       - data/raw/cell_images
+#       - reports/data_validation.json   # oblige à valider AVANT de découper
+#     params:
+#       - data.max_per_class
+#       - data.production_pool_size
+#       - data.val_size
+#       - data.test_size
+#       - data.random_state
+#     outs:
+#       - data/splits
+#
+#   # 4) Simulation d'un "nouveau microscope" (images sombres et floues)
+#   make_drift:
+#     cmd: python -m src.make_drift
+#     deps:
+#       - src/make_drift.py
+#       - data/splits/production_pool.csv
+#     params:
+#       - drift
+#     outs:
+#       - data/new
+#
+#   # 5) Jeux finaux (avec ou sans le lot de production)
+#   assemble:
+#     cmd: python -m src.assemble_data
+#     deps:
+#       - src/assemble_data.py
+#       - data/splits
+#       - data/new
+#     params:
+#       - data.include_production
+#       - data.random_state
+#     outs:
+#       - data/processed
+#
+#   # 6) Entraînement + métriques + porte de qualité
+#   train:
+#     cmd: python -m src.train
+#     deps:
+#       - src/train.py
+#       - data/processed
+#     params:
+#       - model
+#       - quality_gate
+#       - runtime
+#     outs:
+#       - models/malaria.keras
+#     metrics:
+#       - reports/metrics.json:
+#           cache: false
+#
+#   # 7) Conversion en TFLite + vérification de la perte de précision
+#   export:
+#     cmd: python -m src.export_tflite
+#     deps:
+#       - src/export_tflite.py
+#       - models/malaria.keras
+#       - data/processed
+#     params:
+#       - export
+#       - model.img_size
+#     outs:
+#       - models/malaria.tflite
+#     metrics:
+#       - reports/export_metrics.json:
+#           cache: false
