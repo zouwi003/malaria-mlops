@@ -1,0 +1,8 @@
+$ git clone https://github.com/zouwi003/malaria-mlops.git
+dd75d6e Surveillance de la dérive (monitor.py) et README complet
+$ dvc pull
+$ dvc status
+Data and pipelines are up to date.
+$ pytest -q
+.................................                                        [100%]
+33 passed in 1.42s

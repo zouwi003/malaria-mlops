@@ -1,0 +1,8 @@
+$ git branch --show-current
+main
+$ dvc status
+Data and pipelines are up to date.
+$ wc -l data/processed/train.csv
+18290 data/processed/train.csv
+$ md5sum models/malaria.tflite
+1063d62a3c4ca886782bb597fef63c37  models/malaria.tflite

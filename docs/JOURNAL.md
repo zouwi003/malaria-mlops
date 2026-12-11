@@ -411,3 +411,68 @@
 - *Pourquoi vérifier le MD5 ?* → Pour garantir que le modèle déployé est exactement celui entraîné, évalué et enregistré dans `dvc.lock`, pas un autre fichier.
 - *Différence entre CI et CD ?* → La CI vérifie chaque push (lint, pipeline mini, tests). Le CD livre une version (image publiée) seulement quand on crée un tag.
 - *Comment revenir à une ancienne version ?* → Chaque version a son image taguée sur ghcr.io : il suffit de relancer `ghcr.io/zouwi003/malaria-mlops:<ancienne version>`.
+
+## Séance 8 — Surveillance, dérive et réentraînement (2026-12-12)
+**Objectif :** détecter la dérive des données en production, réentraîner, et ne déployer que si le nouveau modèle passe la porte de qualité.
+
+**Ce qu'on a fait :**
+- `monitor.py` : compare 4 caractéristiques d'image (luminosité, contraste, netteté, ratio rouge/bleu) entre 1000 images du train et un lot à surveiller ; alerte au-delà de 0,5σ.
+- `montrer_derive.py` : image avant/après du « nouveau microscope ».
+- Branche `feature/reentrainement-derive` avec `include_production: true`, puis `dvc repro`.
+- Porte de qualité échouée → PR ouverte, refusée par la CI, fermée sans fusion. v1.0.0 reste en production.
+- Retour sur main + `dvc checkout --force` : données et modèle de v1.0.0 restaurés.
+
+**Fichiers créés/modifiés :**
+- `src/monitor.py` → surveillance de la dérive.
+- `src/montrer_derive.py` → image de comparaison pour la présentation.
+- `params.yaml` (sur la branche seulement) → `include_production: true`.
+- `docs/RAPPORT_PRESENTATION.md` → plan des diapositives.
+
+**Commandes clés :**
+- `python -m src.monitor <dossier|csv>` → mesurer la dérive.
+- `dvc params diff main` / `dvc metrics diff main` → comparer réglages et résultats avec main.
+- `gh pr create` / `gh pr checks --watch` / `gh pr close` → ouvrir, suivre, fermer la PR.
+- `dvc checkout --force` → remettre les données et modèles correspondant au `dvc.lock` du commit courant.
+
+**Résultats :**
+- Dérive : luminosité 3,94σ, contraste 5,29σ, netteté 8,02σ → ALERTE ; images de test normales : toutes < 0,25σ.
+- Réentraînement : seules `assemble` et `train` relancées ; 18 672 images train, 3 720 test ; 20,8 min (9 epochs, early stopping).
+- Métriques : accuracy 0,9602, **rappel 0,9498** (seuil 0,95), précision 0,9745, AUC 0,9856 → porte ÉCHOUÉE.
+- CI de la PR : rouge sur la porte de qualité. PR fermée. Production : `ghcr.io/zouwi003/malaria-mlops:1.0.0`.
+
+**Captures :** S8-01_images_derive.png, S8-02_monitor_alerte.txt, S8-03_monitor_ok.txt, S8-04_reentrainement.txt, S8-05_metrics_diff_derive.txt, S8-06_retour_main_v100.txt.
+
+**Problèmes rencontrés et solutions :**
+- Rappel à 0,0002 du seuil. On n'a pas baissé le seuil (mauvaise pratique) : décision de garder v1.0.0. Le tag `v1.1.0` prévu par le cahier n'a donc pas été créé.
+- Après `git checkout main`, `dvc checkout` n'a pas remplacé les fichiers modifiés : il a fallu `--force` (la version de la branche reste dans le cache).
+
+**🎤 À dire en présentation :**
+- En production on ne connaît pas la vraie réponse : on surveille donc les entrées.
+- Le monitoring a bien détecté le « nouveau microscope » (jusqu'à 8σ) et rien sur des images normales.
+- J'ai réentraîné avec ces images, mais le rappel est tombé à 0,9498, sous le seuil de 0,95.
+- La CI a refusé la PR et j'ai gardé v1.0.0 : la porte protège la production, même pour un écart minuscule.
+- Grâce à Git + DVC, revenir à la version validée prend deux commandes.
+
+**Questions possibles du jury :**
+- *Pourquoi ne pas baisser le seuil ?* → Un seuil se fixe avant l'expérience ; le changer pour faire passer un modèle annule la protection.
+- *Les métriques sont-elles comparables ?* → Pas tout à fait : le nouveau test contient des images floues et sombres, il est plus difficile.
+- *Que faire ensuite ?* → Plus d'epochs, plus d'images du nouveau microscope, augmentation avec flou et variation de luminosité.
+
+## Séance 9 — Finalisation (2026-12-12)
+**Objectif :** README complet, rapport de présentation, vérification depuis un clone propre.
+
+**Ce qu'on a fait :**
+- README complet : contexte, données, schémas, installation, API, Docker, monitoring, résultats, écarts, limites.
+- `docs/RAPPORT_PRESENTATION.md` : 16 diapositives (contenu, captures, phrases à dire), démo, questions du jury.
+- Clone propre dans un dossier neuf : `git clone` + `dvc pull` + `pytest`.
+
+**Résultats :** clone propre → `dvc status` à jour, **33 tests passés**.
+
+**Captures :** S9-01_clone_propre.txt, S9-02_readme_github.png (à prendre sur GitHub).
+
+**🎤 À dire en présentation :**
+- N'importe qui peut récupérer le projet et retrouver exactement les mêmes données et le même modèle.
+- Le README explique comment installer, utiliser et vérifier le projet.
+
+**Questions possibles du jury :**
+- *Pourquoi tester un clone propre ?* → Pour être sûr qu'aucun fichier n'existe que sur mon PC (oubli de commit ou de `dvc push`).

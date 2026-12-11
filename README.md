@@ -117,11 +117,13 @@ Porte de qualité : rappel ≥ 0,95 et accuracy ≥ 0,94.
 |---|---|---|---|---|---|---|
 | v1.0.0 | simple_cnn | 0,970 | 0,958 | 0,984 | 0,993 | ✅ |
 | (refusé, PR #1) | MobileNetV2 | 0,942 | 0,940 | — | — | ❌ |
-| v1.1.0 | simple_cnn + lot production | _à compléter après le réentraînement_ | | | | |
+| (refusé, PR « dérive ») | simple_cnn + lot « nouveau microscope » | 0,960 | 0,950 (0,9498) | 0,975 | 0,986 | ❌ |
 
 - Modèle TFLite : 0,205 Mo (−84 % par rapport au `.keras`), mêmes métriques, ~3 ms par image.
 - Image Docker : 396 Mo.
 - Dérive simulée détectée : luminosité 3,9σ, contraste 5,3σ, netteté 8,0σ (seuil 0,5σ).
+- Réentraînement avec le lot « nouveau microscope » : rappel 0,9498, juste sous le seuil de 0,95
+  → refusé par la porte de qualité et par la CI ; **v1.0.0 reste en production**.
 
 ## 6. Écarts justifiés avec l'énoncé
 
