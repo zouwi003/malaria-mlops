@@ -23,10 +23,10 @@ drift:
   blur_radius: 1.5             # intensité du flou
 
 model:
-  type: simple_cnn             # simple_cnn ou mobilenet_v2
+  type: mobilenet_v2             # simple_cnn ou mobilenet_v2
   img_size: 96                 # images redimensionnées en 96x96 (128 dans l'énoncé) : ~1,8x moins de calcul
   batch_size: 32               # 32 images traitées à la fois (64 dans l'énoncé) : moins de mémoire
-  epochs: 10                   # nombre MAXIMUM de passages sur le train (phase 1)
+  epochs: 5                    # nombre MAXIMUM de passages sur le train (phase 1)
   early_stopping_patience: 3   # stop si la validation ne s'améliore pas pendant 3 epochs
   learning_rate: 0.001         # taille des pas d'apprentissage (phase 1)
   fine_tune_layers: 20         # mobilenet_v2 : couches dégelées en phase 2 (30 dans l'énoncé)
