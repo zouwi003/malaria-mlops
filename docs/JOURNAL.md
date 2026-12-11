@@ -317,3 +317,51 @@
 **Questions possibles du jury :**
 - *Pourquoi tester qu'une image corrompue fait échouer la validation ?* → Un contrôle qui ne détecte rien ne sert à rien : on vérifie que le garde-fou se déclenche vraiment.
 - *Votre stockage DVC est sur le même disque : à quoi sert-il ?* → Il sépare une copie de référence du cache de travail et montre le mécanisme push/pull ; ce n'est pas une sauvegarde contre une panne (limite assumée). Le modèle déployé, lui, est aussi dans la Release GitHub.
+
+---
+
+## Séance 6 — CI et travail en équipe : expérience MobileNetV2 (2026-12-11)
+
+**Objectif :** automatiser les vérifications à chaque push (CI) et tester une nouvelle idée sur une branche, comparée chiffres à l'appui, sans risquer `main`.
+
+**Ce qu'on a fait :**
+- `ci.yml` : pipeline DVC complet en mode mini, porte de qualité du vrai modèle, `pytest`, `docker build` (si Dockerfile).
+- Simulation locale de la CI (clone propre) avant de l'envoyer : verte.
+- CI verte sur `main` dès la 1re exécution.
+- Branche `feature/mobilenet` : `type: mobilenet_v2`, `epochs: 5` → entraînement complet → **porte de qualité ÉCHOUÉE** → expérience committée sur la branche, PR ouverte, CI rouge, PR fermée sans fusion. `main` garde `simple_cnn`.
+
+**Fichiers créés/modifiés :**
+- `.github/workflows/ci.yml` → la CI.
+- `.github/pull_request_template.md` → modèle de PR (paramètres, métriques, cases à cocher).
+- `tests/test_model.py` → test des exemples sauté en CI (`MODE_CI_MINI=1`, le .tflite y est un mini-modèle).
+- Sur la branche seulement : `params.yaml`, `reports/metrics.json` (MobileNetV2).
+
+**Commandes clés :**
+- `git checkout -b feature/mobilenet` → crée une branche et bascule dessus.
+- `dvc params diff main` / `dvc metrics diff main` → compare paramètres et métriques avec `main` (`--md` pour la PR).
+- `git push -u origin feature/mobilenet` → envoie la branche.
+- `git log --oneline --graph --all` → dessine l'historique des branches.
+
+**Résultats :**
+- CI sur `main` : verte (1re exécution ~10-15 min, ensuite plus rapide grâce aux caches). Simulation locale : pipeline mini ~5 min, 32 tests passés + 1 sauté.
+- MobileNetV2 (5 + 3 epochs, 26,1 min) : accuracy **0,9419** (−0,0285), rappel **0,9397** (−0,0186, sous le seuil 0,95), précision 0,947, ROC AUC 0,9839 ; FN 110 (+34), FP 96 (+67).
+- simple_cnn reste le modèle de production (rappel 0,9583, accuracy 0,9704).
+
+**Captures :** S6-02_ci_verte_main.png, S6-04_params_metrics_diff.png, S6-09_git_log_graph.png, S6-ERR01_mobilenet_porte_echec.png, S6-ERR02_test_porte_local.png (+ PR : S6-05, S6-06_pr_checks_echec, S6-07, S6-08_pr_fermee si faites)
+
+**Problèmes rencontrés et solutions :**
+- MobileNetV2 moins bon que le petit CNN : pré-entraîné sur ImageNet (photos 224×224) très différent de nos cellules 96×96 ; base gelée + fine-tuning court insuffisants. Décision : ne pas fusionner.
+- Commit oublié sur la branche → en revenant sur `main`, Git a emporté les modifications non committées (pytest a échoué : « Rappel insuffisant »). Correction : retour sur la branche, commit, push, retour sur `main`.
+- En CI, impossible de faire `dvc pull` (décision D2) → mode mini + restauration de `params.yaml` et `reports/` avant la porte de qualité et les tests.
+
+**🎤 À dire en présentation :**
+- « À chaque push, GitHub rejoue tout le pipeline sur un petit échantillon, lance les 33 tests et vérifie la porte de qualité : la CI est l'arbitre automatique. »
+- « J'ai testé MobileNetV2 sur une branche séparée : main n'a jamais été touché. »
+- « dvc metrics diff montre qu'il rate 34 cellules infectées de plus : le rappel passe sous 95 %. »
+- « La porte de qualité a refusé ce modèle en local, et la CI l'a refusé sur la Pull Request : on l'a fermée sans fusionner. »
+- « Le modèle le plus gros n'est pas forcément le meilleur : notre petit CNN, appris spécifiquement sur ces cellules, fait mieux. »
+
+**Questions possibles du jury :**
+- *Pourquoi MobileNetV2 fait-il moins bien ?* → Images très différentes d'ImageNet et plus petites (96 px) ; base gelée et fine-tuning de 3 epochs sur 20 couches trop courts. Pistes : 128 px, plus de couches dégelées, plus d'epochs (coûteux sur CPU).
+- *Votre CI réentraîne-t-elle le modèle ?* → Non : pas de stockage en ligne et un runner CPU. Elle rejoue le pipeline en mode mini (test du code) et vérifie la qualité sur les métriques committées du vrai modèle.
+- *À quoi sert une PR si vous êtes seul ?* → Tracer la décision (paramètres, métriques, discussion), et faire valider par la CI avant toute fusion dans main.
