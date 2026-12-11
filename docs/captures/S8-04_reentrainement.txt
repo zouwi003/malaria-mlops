@@ -1,0 +1,67 @@
+Stage 'download' didn't change, skipping
+Stage 'validate' didn't change, skipping
+Stage 'split' didn't change, skipping
+Stage 'make_drift' didn't change, skipping
+Running stage 'assemble':
+> python -m src.assemble_data
+RÉENTRAÎNEMENT : le lot de production est ajouté aux trois jeux.
+jeu       images  dont production  infectées
+train      18672              383       9324
+val         3072               42       1471
+test        3720              175       1971
+ASSEMBLAGE OK : jeux écrits dans data/processed/
+Updating lock file 'dvc.lock'
+Running stage 'train':
+> python -m src.train
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797029192.606381   96794 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797029202.910723   96794 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+E0000 00:00:1797029207.931348   96794 cuda_platform.cc:57] failed call to cuInit: INTERNAL: CUDA error: Failed call to cuInit: UNKNOWN ERROR (303)
+=== Source Location Trace: ===
+external/xla/xla/stream_executor/cuda/cuda_status.cc:50
+Modèle : simple_cnn | images 96x96 | lots de 32 | 8 threads
+Train 18672 | val 3072 | test 3720 images -> 584 lots par epoch
+Epoch 1/10
+  [estimation] 1re epoch ≈ 4.7 min (limite fixée : 8 min)
+
+  [entraînement] epoch 1 terminée en 164 s (2.7 min)
+
+Epoch 2/10
+  [entraînement] epoch 2 terminée en 159 s (2.7 min)
+
+Epoch 3/10
+  [entraînement] epoch 3 terminée en 138 s (2.3 min)
+
+Epoch 4/10
+  [entraînement] epoch 4 terminée en 131 s (2.2 min)
+
+Epoch 5/10
+  [entraînement] epoch 5 terminée en 120 s (2.0 min)
+
+Epoch 6/10
+  [entraînement] epoch 6 terminée en 123 s (2.0 min)
+
+Epoch 7/10
+  [entraînement] epoch 7 terminée en 131 s (2.2 min)
+
+Epoch 8/10
+  [entraînement] epoch 8 terminée en 149 s (2.5 min)
+
+Epoch 9/10
+  [entraînement] epoch 9 terminée en 131 s (2.2 min)
+
+Epoch 9: early stopping
+Restoring model weights from the end of the best epoch: 6.
+================ RÉSULTATS SUR LE JEU DE TEST ================
+accuracy  0.9602 | precision 0.9745 | recall 0.9498 | F1 0.9620 | ROC AUC 0.9856
+Matrice de confusion :          prédit sain   prédit infecté
+   vraiment sain     (0)          1700               49
+   vraiment infecté  (1)            99             1872
+Durée d'entraînement : 20.8 min (9 epochs)
+======================= PORTE DE QUALITÉ =======================
+  [ÉCHEC] recall   0.9498 >= 0.95
+  [ok] accuracy 0.9602 >= 0.94
+PORTE DE QUALITÉ ÉCHOUÉE : le modèle ne doit pas être déployé.
+ERROR: failed to reproduce 'train': failed to run: python -m src.train, exited with 1
+code=255

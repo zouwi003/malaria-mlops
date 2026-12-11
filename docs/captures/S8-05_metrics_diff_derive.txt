@@ -1,0 +1,21 @@
+$ dvc params diff main
+Path         Param                    main    workspace
+params.yaml  data.include_production  False   True
+
+$ dvc metrics diff main
+Path                  Metric                  main                 workspace            Change
+reports/metrics.json  accuracy                0.9704               0.9602               -0.0102
+reports/metrics.json  date                    2026-12-11T20:34:03  2026-12-12T00:09:15  -
+reports/metrics.json  duree_entrainement_min  21.4                 20.8                 -0.6
+reports/metrics.json  epochs_effectuees       10                   9                    -1
+reports/metrics.json  f1                      0.9708               0.962                -0.0088
+reports/metrics.json  faux_negatifs           76                   99                   23
+reports/metrics.json  faux_positifs           29                   49                   20
+reports/metrics.json  n_test                  3545                 3720                 175
+reports/metrics.json  n_train                 18289                18672                383
+reports/metrics.json  n_val                   3030                 3072                 42
+reports/metrics.json  precision               0.9837               0.9745               -0.0092
+reports/metrics.json  recall                  0.9583               0.9498               -0.0085
+reports/metrics.json  roc_auc                 0.9934               0.9856               -0.0078
+reports/metrics.json  vrais_negatifs          1692                 1700                 8
+reports/metrics.json  vrais_positifs          1748                 1872                 124
