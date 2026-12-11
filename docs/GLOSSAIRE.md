@@ -92,3 +92,8 @@
 | **Registre d'images (ghcr.io)** | Un « GitHub pour images Docker » : on y publie les images, et n'importe qui peut les télécharger avec `docker pull`. | `ghcr.io/zouwi003/malaria-mlops:1.0.0`. |
 | **Test de fumée (smoke test)** | Vérification minimale qu'une chose démarre et répond, avant d'aller plus loin. | La CD lance le conteneur et appelle `/health` avant de publier. |
 | **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |
+| **Monitoring (surveillance)** | Observer le modèle une fois en production pour repérer qu'il se dégrade. | `src/monitor.py` compare les images reçues aux images d'entraînement. |
+| **Écart-type (σ)** | L'écart « habituel » autour de la moyenne. Un écart de 4σ = 4 fois plus loin que d'habitude. | Seuil d'alerte de la dérive : 0,5σ (`params.yaml`, section `monitoring`). |
+| **Réentraînement** | Réapprendre le modèle avec de nouvelles données pour qu'il s'adapte (ici, au nouveau microscope). | `include_production: true` puis `dvc repro` → version `v1.1.0`. |
+| **Retour arrière (rollback)** | Revenir à une version précédente qui fonctionnait, en cas de problème. | `git checkout v1.0.0` + `dvc checkout`, ou relancer l'image `:1.0.0`. |
+| **Clone propre** | Récupérer le projet dans un dossier vide, comme un nouvel arrivant, pour vérifier qu'il se réinstalle sans rien oublier. | Séance 9 : `git clone` + `dvc pull` + `pytest`. |

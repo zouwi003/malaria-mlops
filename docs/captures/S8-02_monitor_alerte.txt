@@ -1,0 +1,12 @@
+
+============ SURVEILLANCE DE LA DÉRIVE (600 images) ============
+Référence : 1000 images du train | seuil d'alerte : 0.5 σ
+
+variable            moy. ref  moy. prod  écart (σ)  statut
+luminosite            119.88      71.58       3.94  DÉRIVE
+contraste              74.97      42.22       5.29  DÉRIVE
+nettete              2302.75       9.70       8.02  DÉRIVE
+ratio_rouge_bleu        1.17       1.20       0.15  ok
+
+ALERTE : dérive détectée sur luminosite, contraste, nettete -> réentraîner le modèle.
+Rapport écrit dans reports/drift_report.json
