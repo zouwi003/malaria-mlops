@@ -365,3 +365,49 @@
 - *Pourquoi MobileNetV2 fait-il moins bien ?* → Images très différentes d'ImageNet et plus petites (96 px) ; base gelée et fine-tuning de 3 epochs sur 20 couches trop courts. Pistes : 128 px, plus de couches dégelées, plus d'epochs (coûteux sur CPU).
 - *Votre CI réentraîne-t-elle le modèle ?* → Non : pas de stockage en ligne et un runner CPU. Elle rejoue le pipeline en mode mini (test du code) et vérifie la qualité sur les métriques committées du vrai modèle.
 - *À quoi sert une PR si vous êtes seul ?* → Tracer la décision (paramètres, métriques, discussion), et faire valider par la CI avant toute fusion dans main.
+
+## Séance 7 — Docker et déploiement continu (CD) vers ghcr.io (2026-12-11)
+**Objectif :** emballer l'API dans une image Docker et la publier automatiquement à chaque version (tag `v*`).
+
+**Ce qu'on a fait :**
+- Écrit un `Dockerfile` léger (python:3.12-slim, runtime TFLite seulement, utilisateur non-root `api`) et un `.dockerignore`.
+- Construit et testé l'image en local (`docker build`, `docker run`, `curl`).
+- Écrit le workflow `cd.yml` : déclenché par un tag `v*`, il télécharge le modèle depuis la Release GitHub, vérifie son MD5 contre `dvc.lock`, construit l'image, la teste (/health), puis la publie sur ghcr.io.
+- Créé le tag `v1.0.0` et la Release « v1.0.0 - simple_cnn » (avec `malaria.tflite`) via `gh`.
+- Corrigé le refus « denied » de ghcr.io, puis relancé le CD (vert). Rendu l'image publique et testée depuis le registre.
+
+**Fichiers créés/modifiés :**
+- `Dockerfile` → recette de l'image de l'API.
+- `.dockerignore` → ce qu'on n'envoie pas dans l'image (données, venv, .git…).
+- `.github/workflows/cd.yml` → déploiement continu sur tag.
+
+**Commandes clés :**
+- `docker build -t malaria-api .` → construire l'image à partir du Dockerfile.
+- `docker run -d --rm -p 5000:5000 <image>` → lancer le conteneur en arrière-plan, port 5000 relié.
+- `git tag v1.0.0 && git push origin v1.0.0` → marquer une version et déclencher le CD.
+- `gh release create v1.0.0 models/malaria.tflite ...` → publier le modèle dans une Release GitHub.
+- `gh run rerun <id> --failed` / `gh run watch` → relancer le job échoué / le suivre en direct.
+
+**Résultats :**
+- Image de 396 Mo ; API OK dans le conteneur (`simple_cnn-1063d62a`).
+- MD5 du modèle téléchargé = MD5 de `dvc.lock` (1063d62a3c4ca886782bb597fef63c37).
+- Image publiée : `ghcr.io/zouwi003/malaria-mlops:1.0.0` et `:latest` (digest sha256:182a9fa4…).
+- Test de l'image publiée : cellule infectée → « infectee », probabilité 0,966.
+
+**Captures :** S7-01_docker_build.png, S7-02_docker_run.png, S7-03_docker_curl.png, S7-04_tag_push.png, S7-04b_github_release.png, S7-05_cd_vert.png, S7-06_package_public.png, S7-07_docker_pull_run.png.
+
+**Problèmes rencontrés et solutions :**
+- La Release a été créée ~20 s après le tag : le CD réessaie le téléchargement (20 essais × 30 s) au lieu d'échouer. Il a réussi au 2ᵉ essai.
+- `docker push` refusé (« error from registry: denied ») : les workflows du dépôt étaient en lecture seule. Solution : Settings → Actions → Workflow permissions → « Read and write », puis `gh run rerun --failed`. Pas besoin de nouveau tag.
+
+**🎤 À dire en présentation :**
+- Docker emballe l'API, le modèle TFLite et ses dépendances dans une image qui tourne pareil partout.
+- L'image est légère car elle ne contient pas TensorFlow, seulement le runtime TFLite.
+- Le déploiement est déclenché par un tag de version : `v1.0.0` donne l'image `1.0.0`.
+- Comme on n'a pas de stockage DVC en ligne, le modèle passe par une Release GitHub. Le CD vérifie son MD5 contre `dvc.lock` : on est sûr de déployer exactement le modèle testé.
+- Avant de publier, le CD lance le conteneur et vérifie que l'API répond.
+
+**Questions possibles du jury :**
+- *Pourquoi vérifier le MD5 ?* → Pour garantir que le modèle déployé est exactement celui entraîné, évalué et enregistré dans `dvc.lock`, pas un autre fichier.
+- *Différence entre CI et CD ?* → La CI vérifie chaque push (lint, pipeline mini, tests). Le CD livre une version (image publiée) seulement quand on crée un tag.
+- *Comment revenir à une ancienne version ?* → Chaque version a son image taguée sur ghcr.io : il suffit de relancer `ghcr.io/zouwi003/malaria-mlops:<ancienne version>`.
