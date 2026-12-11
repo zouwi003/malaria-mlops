@@ -270,3 +270,50 @@
 - *Pourquoi TFLite plutôt que le modèle Keras dans l'API ?* → Pas besoin de TensorFlow (500 Mo) dans le conteneur, modèle 6 fois plus petit, utilisable sur des machines modestes de terrain ; et on a vérifié qu'il donne exactement les mêmes réponses.
 - *Comment savez-vous que la page web et l'entraînement préparent l'image de la même façon ?* → La normalisation est dans le modèle lui-même ; l'API ne fait que redimensionner. Vérifié : 97,2 % de bonnes réponses avec la préparation de l'API, comme à l'entraînement.
 - *Que se passe-t-il si on envoie un PDF renommé en .png ?* → L'API n'utilise pas l'extension : elle essaie d'ouvrir le fichier comme image ; s'il est illisible → 400.
+
+---
+
+## Séance 5 — Tests automatisés et stockage DVC (2026-12-11)
+
+**Objectif :** pouvoir vérifier tout le projet en une commande, et mettre une copie des données et modèles hors du cache de travail.
+
+**Ce qu'on a fait :**
+- 3 fichiers de tests (20 fonctions, 33 exécutions grâce à `parametrize`) + `pytest.ini`.
+- DagsHub abandonné (création de comptes fermée) → décision D2 : stockage DVC local, CI en mode mini, CD via GitHub Release + MD5.
+- `dvc remote add -d stockage ~/dvc-storage`, `dvc push`, vérification `dvc status -c`.
+
+**Fichiers créés/modifiés :**
+- `pytest.ini` → dossier des tests + racine du projet dans le chemin Python.
+- `tests/test_data.py` → colonnes, labels, aucun patient partagé (splits et jeux finaux), extraction patient (6 cas), validation OK / image corrompue détectée.
+- `tests/test_model.py` → porte de qualité, métriques entre 0 et 1, matrice de confusion cohérente, perte TFLite, exemples bien classés.
+- `tests/test_api.py` → `/health` 200, image 200 + clés, texte 400, sans fichier 400, > 5 Mo 400, journalisation, page web.
+- `.dvc/config` → remote `stockage` par défaut.
+- `CAHIER_DES_CHARGES.md`, `docs/GLOSSAIRE.md`, `docs/JOURNAL.md` → décision D2.
+
+**Commandes clés :**
+- `pytest -v` → lance tous les tests en affichant chacun.
+- `dvc remote add -d stockage ~/dvc-storage` → déclare le stockage DVC par défaut.
+- `dvc push` → copie le cache vers le stockage.
+- `dvc status -c` → compare cache et stockage (« in sync »).
+- `du -sh ~/dvc-storage` → taille du stockage.
+
+**Résultats :**
+- **33 tests passés en ~1,2 s.**
+- Stockage : **408 Mo** dans `~/dvc-storage`, synchronisé avec le cache.
+- `dvc.lock` sur GitHub : empreintes seulement (ex. `data/raw/cell_images` : 27 560 fichiers, 351 Mo — 27 558 images + 2 Thumbs.db, ignorés par la validation mais présents dans le dossier).
+
+**Captures :** S5-01_pytest_vert.png, S5-03_dvc_remote.png, S5-04_dvc_push.png, S5-05_dvc_storage.png, S5-06_github_dvc_lock.png
+
+**Problèmes rencontrés et solutions :**
+- DagsHub : « Registration is closed » → stockage local (comme l'énoncé du prof) + GitHub Release pour le modèle déployé (décision D2).
+- Les tests de l'API ne doivent pas écrire dans le vrai journal → `monkeypatch` redirige `FICHIER_LOG` vers un dossier temporaire.
+
+**🎤 À dire en présentation :**
+- « 33 tests automatiques vérifient en une seconde les données, le modèle et l'API. »
+- « Le test le plus important vérifie qu'aucun patient n'est dans deux jeux : c'est notre garde-fou contre la fuite de données. »
+- « Les tests vérifient aussi que le code refuse ce qui doit être refusé : image corrompue, fichier texte, fichier trop gros. »
+- « DagsHub ayant fermé les inscriptions, j'ai utilisé un stockage DVC local comme dans l'énoncé, et prévu une GitHub Release pour le modèle déployé, vérifiée par son empreinte MD5. »
+
+**Questions possibles du jury :**
+- *Pourquoi tester qu'une image corrompue fait échouer la validation ?* → Un contrôle qui ne détecte rien ne sert à rien : on vérifie que le garde-fou se déclenche vraiment.
+- *Votre stockage DVC est sur le même disque : à quoi sert-il ?* → Il sépare une copie de référence du cache de travail et montre le mécanisme push/pull ; ce n'est pas une sauvegarde contre une panne (limite assumée). Le modèle déployé, lui, est aussi dans la Release GitHub.
