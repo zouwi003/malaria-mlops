@@ -11,7 +11,7 @@
 # les étapes dont quelque chose a changé.
 #
 # Les étapes encore en commentaire seront activées quand
-# leur script existera (séances 3 et 4).
+# leur script existera (séance 4).
 # =============================================================
 
 stages:
@@ -56,48 +56,58 @@ stages:
     outs:
       - data/splits
 
-  # ---- Étapes suivantes : activées aux séances 3 et 4 ----
 
-#   # 4) Simulation d'un "nouveau microscope" (images sombres et floues)
-#   make_drift:
-#     cmd: python -m src.make_drift
-#     deps:
-#       - src/make_drift.py
-#       - data/splits/production_pool.csv
-#     params:
-#       - drift
-#     outs:
-#       - data/new
-#
-#   # 5) Jeux finaux (avec ou sans le lot de production)
-#   assemble:
-#     cmd: python -m src.assemble_data
-#     deps:
-#       - src/assemble_data.py
-#       - data/splits
-#       - data/new
-#     params:
-#       - data.include_production
-#       - data.random_state
-#     outs:
-#       - data/processed
-#
-#   # 6) Entraînement + métriques + porte de qualité
-#   train:
-#     cmd: python -m src.train
-#     deps:
-#       - src/train.py
-#       - data/processed
-#     params:
-#       - model
-#       - quality_gate
-#       - runtime
-#     outs:
-#       - models/malaria.keras
-#     metrics:
-#       - reports/metrics.json:
-#           cache: false
-#
+  # 4) Simulation d'un "nouveau microscope" (images sombres et floues)
+  make_drift:
+    cmd: python -m src.make_drift
+    deps:
+      - src/make_drift.py
+      - data/splits/production_pool.csv
+      - data/raw/cell_images         # les images d'origine à transformer
+    params:
+      - drift
+      - data.random_state
+    outs:
+      - data/new
+
+  # 5) Jeux finaux (avec ou sans le lot de production)
+  assemble:
+    cmd: python -m src.assemble_data
+    deps:
+      - src/assemble_data.py
+      - src/split_data.py        # assemble réutilise le découpage par patient
+      - data/splits
+      - data/new
+    params:
+      - data.include_production
+      - data.random_state
+      - data.val_size
+      - data.test_size
+    outs:
+      - data/processed
+
+  # 6) Entraînement + métriques + porte de qualité (code 1 si échec)
+  train:
+    cmd: python -m src.train
+    deps:
+      - src/train.py
+      - data/processed
+      # les CSV ne contiennent que des chemins : on dépend aussi des images
+      - data/raw/cell_images
+      - data/new
+    params:
+      - model
+      - quality_gate
+      - runtime
+      - data.random_state
+    outs:
+      - models/malaria.keras
+    metrics:
+      - reports/metrics.json:
+          cache: false
+
+  # ---- Étape suivante : activée à la séance 4 ----
+
 #   # 7) Conversion en TFLite + vérification de la perte de précision
 #   export:
 #     cmd: python -m src.export_tflite

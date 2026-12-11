@@ -139,3 +139,65 @@
 - *Pourquoi vos jeux de validation et de test ne font-ils pas exactement 15 % ?* → On découpe des patients entiers, qui ont entre 65 et 702 images ; impossible de tomber pile. L'important est qu'aucun patient ne soit partagé et que la proportion d'infectées reste ~50 %.
 - *Comment savez-vous que l'identifiant patient est fiable ?* → Testé sur les 27 558 vrais noms : 200 identifiants, aucune collision, aucun format inattendu (compté dans le rapport de validation).
 - *Que se passe-t-il si une image est corrompue ?* → La règle « toutes_lisibles » échoue, le script renvoie le code 1 et DVC arrête le pipeline avant le découpage (testé).
+
+---
+
+## Séance 3 — Modèle : dérive simulée, assemblage, entraînement et porte de qualité (2026-12-11)
+
+**Objectif :** entraîner un CNN sur CPU, l'évaluer sur des patients jamais vus et bloquer automatiquement un modèle insuffisant.
+
+**Ce qu'on a fait :**
+- Écriture de `make_drift.py`, `assemble_data.py`, `train.py`, `porte_qualite.py` ; activation de 3 nouvelles étapes DVC (6 sur 7).
+- Tests sur une copie avec de fausses images : `simple_cnn`, `mobilenet_v2` (2 phases) et `include_production: true` fonctionnent.
+- CNN allégé (16-32-64-128 filtres au lieu de 32-64-128-128) : ~2x plus rapide.
+- Essai rapide (`max_per_class: 300`) : la chaîne fonctionne, la porte de qualité bloque le modèle (attendu).
+- Entraînement complet en local : porte de qualité franchie.
+- Démonstration de la porte qui échoue (`min_recall: 0.999`), puis retour à 0.95.
+- Second `dvc repro` : toutes les étapes sautées.
+
+**Fichiers créés/modifiés :**
+- `src/make_drift.py` → 600 images de la réserve de production, assombries (×0,6) et floutées (rayon 1,5) ; `data/new/production_batch.csv`.
+- `src/assemble_data.py` → `data/processed/{train,val,test}.csv` ; ajoute le lot de production découpé par patient si `include_production: true`.
+- `src/train.py` → `tf.data` par lots + `prefetch`, 8 threads, augmentation, `EarlyStopping(restore_best_weights=True)`, chronomètre par epoch (+ alerte 8 min), `simple_cnn` / `mobilenet_v2`, métriques sur le test, porte de qualité.
+- `src/porte_qualite.py` → revérifie la porte à partir de `metrics.json`, sans réentraîner (démonstration + future CI).
+- `src/split_data.py` → garde-fou : pas plus de plis que de patients.
+- `dvc.yaml` → étapes `make_drift`, `assemble`, `train`.
+- `reports/metrics.json` → métriques du modèle (dans Git).
+
+**Commandes clés :**
+- `dvc repro` → relance seulement ce qui a changé (ici : split, make_drift, assemble, train après le changement de `max_per_class`).
+- `dvc metrics show` → tableau des métriques ; `dvc metrics show reports/metrics.json` → un seul fichier.
+- `python -m src.porte_qualite ; echo "code de sortie : $?"` → vérifie la porte et affiche le code de sortie.
+- `sed -i 's/ancien/nouveau/' fichier` → remplace un texte dans un fichier.
+- `dvc status` → montre que DVC détecte un paramètre modifié.
+
+**Résultats :**
+- Essai rapide (600 images) : accuracy 0,573, rappel 0,784 → porte ÉCHOUÉE (attendu, trop peu de données) ; 9 epochs, 0,7 min.
+- **Entraînement complet `simple_cnn`** (18 289 images train, 3 545 test, 25 patients de test) :
+  accuracy **0,9704**, rappel **0,9583**, précision 0,9837, F1 0,9708, ROC AUC 0,9934.
+  Matrice de confusion : VN 1 692, FP 29, FN 76, VP 1 748.
+- Durée : **21,4 min pour 10 epochs** (~2 min/epoch) → bien sous la limite de 8 min/epoch : pas besoin de Colab (décision D1 validée).
+- Modèle `malaria.keras` : 1,3 Mo.
+- Second `dvc repro` : 6 étapes « didn't change, skipping » → 0 s au lieu de ~22 min.
+
+**Captures :** S3-01_entrainement_rapide.png, S3-01b_entrainement_rapide_resultats.png, S3-02_entrainement_complet.png, S3-03_metrics_json.png, S3-04_dvc_metrics_show.png, S3-05_porte_qualite_echec.png, S3-06_dvc_repro_skip.png
+
+**Problèmes rencontrés et solutions :**
+- Première version du CNN trop lente (~0,6 s par lot, ~6 min/epoch estimées) → filtres réduits, ~2 min/epoch réelles.
+- Avertissement Keras `shuffle=True was passed` → `shuffle=False` dans `fit()` (le mélange est déjà fait par `tf.data`).
+- Messages `oneDNN` et `cuInit: CUDA error` : sans gravité, TensorFlow cherche un GPU NVIDIA absent et travaille sur CPU.
+- Démontrer la porte en changeant `min_recall` aurait relancé 21 min d'entraînement (le seuil est un paramètre de l'étape `train`) → script `porte_qualite.py` qui revérifie sans réentraîner.
+- Modifier `train.py` après l'entraînement relancerait l'étape : on a évité de le toucher une fois le modèle entraîné.
+
+**🎤 À dire en présentation :**
+- « Le modèle est un petit CNN de 1,3 Mo, entraîné en 21 minutes sur le processeur de mon PC portable, sans GPU. »
+- « Les images sont lues par lots depuis le disque avec tf.data : la mémoire ne contient jamais tout le jeu de données. »
+- « Sur 3 545 images de 25 patients jamais vus, il atteint 97 % d'accuracy et 95,8 % de rappel. »
+- « Une porte de qualité bloque automatiquement tout modèle sous 95 % de rappel ou 94 % d'accuracy : je l'ai montré avec un essai sur 600 images, et avec un seuil volontairement impossible. »
+- « Le rappel est la métrique clé : rater une cellule infectée est plus grave qu'une fausse alerte. Notre modèle rate encore 76 cellules sur 1 824 : c'est la piste d'amélioration. »
+- « Grâce à DVC, relancer le pipeline sans changement prend zéro seconde : chaque étape est sautée. »
+
+**Questions possibles du jury :**
+- *Pourquoi le rappel plutôt que l'accuracy ?* → Un faux négatif = un patient infecté renvoyé chez lui sans traitement. Une fausse alerte = un contrôle supplémentaire. Le rappel mesure directement les infectés trouvés.
+- *Votre rappel (0,958) est juste au-dessus du seuil : est-ce solide ?* → C'est juste. Pistes : MobileNetV2 (séance 6), plus d'epochs (l'EarlyStopping ne s'est pas déclenché), ou un seuil de décision plus bas que 0,5 pour trouver plus d'infectées au prix de quelques fausses alertes.
+- *Pourquoi ne pas avoir utilisé Colab ?* → Règle fixée à l'avance : passer sur Colab si une epoch dépassait 8 minutes. Mesuré : ~2 minutes. Tout reste donc reproductible sur une seule machine.

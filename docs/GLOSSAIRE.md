@@ -48,4 +48,16 @@
 | **dvc.lock** | Fichier écrit par DVC après chaque exécution : il note l'empreinte exacte de chaque dépendance, paramètre et sortie. C'est la « photo » du pipeline, committée dans Git. | Créé à la séance 2 après le premier `dvc repro`. |
 | **DAG** | Graphe orienté sans cycle : le dessin des étapes et de leurs dépendances, sans retour en arrière possible. | `dvc dag` affiche `download → validate → split`. |
 | **Linter** | Un outil qui relit le code automatiquement pour trouver les erreurs et les mauvaises pratiques. | `ruff check src/`. |
+| **Dérive des données (data drift)** | Quand les données reçues en production ne ressemblent plus à celles de l'entraînement : le modèle risque de se tromper davantage. | `make_drift.py` simule un nouveau microscope (images 40 % plus sombres et floues). |
+| **CNN (réseau de neurones convolutif)** | Un réseau spécialisé dans les images : il fait glisser de petits filtres sur l'image pour repérer des motifs (bords, taches, formes). | `simple_cnn` : 4 blocs de convolution, 16 → 128 filtres. |
+| **Augmentation de données** | Créer des variantes des images d'entraînement (retournées, tournées) pour que le modèle apprenne à ignorer ces différences. | `RandomFlip` et `RandomRotation` dans `train.py`. |
+| **tf.data / prefetch** | Le « tapis roulant » de TensorFlow : il lit les images par lots depuis le disque ; `prefetch` prépare le lot suivant pendant que le modèle calcule. | `creer_dataset()` dans `train.py`. |
+| **Callback** | Une fonction que Keras appelle automatiquement à certains moments de l'entraînement (début/fin d'epoch…). | `Chronometre` (temps par epoch) et `EarlyStopping`. |
+| **Matrice de confusion** | Le tableau des bonnes et mauvaises réponses : VN (sain bien vu), FP (sain vu infecté), FN (infecté raté), VP (infecté bien vu). | Affichée à la fin de `train.py`, et dans `metrics.json`. |
+| **Accuracy** | Proportion de bonnes réponses sur toutes les images. | Seuil de la porte de qualité : 0,94. |
+| **Rappel (recall)** | Parmi les cellules vraiment infectées, la proportion que le modèle trouve. C'est la métrique la plus importante ici : rater un malade est l'erreur la plus grave. | Seuil de la porte de qualité : 0,95. |
+| **Précision (precision)** | Parmi les cellules que le modèle dit infectées, la proportion qui l'est vraiment. | Dans `metrics.json`. |
+| **F1** | Moyenne (harmonique) entre précision et rappel : un seul chiffre qui résume les deux. | Dans `metrics.json`. |
+| **ROC AUC** | Note entre 0,5 (hasard) et 1 (parfait) de la capacité du modèle à classer les infectées au-dessus des saines, quel que soit le seuil. | Dans `metrics.json`. |
+| **Porte de qualité (quality gate)** | Un contrôle automatique : si les métriques sont sous les seuils, le script échoue (code 1) et le modèle n'est pas déployé. | `quality_gate` dans `params.yaml`, vérifié à la fin de `train.py`. |
 | **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |

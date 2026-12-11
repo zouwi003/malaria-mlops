@@ -55,6 +55,9 @@ def separer_par_patient(df: pd.DataFrame, proportion: float, graine: int):
     Avec proportion = 0.10 on fait 10 plis et on garde le premier comme "part".
     """
     n_plis = max(2, round(1 / proportion))
+    # Garde-fou : on ne peut pas faire plus de plis qu'il n'y a de patients
+    # (cas d'un petit lot, ex. lot de production ou mode rapide).
+    n_plis = min(n_plis, df["patient_id"].nunique())
     plis = StratifiedGroupKFold(n_splits=n_plis, shuffle=True, random_state=graine)
     idx_reste, idx_part = next(plis.split(df, y=df["label"], groups=df["patient_id"]))
     return df.iloc[idx_reste].reset_index(drop=True), df.iloc[idx_part].reset_index(drop=True)

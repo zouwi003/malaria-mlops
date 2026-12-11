@@ -1,0 +1,19 @@
+{
+  "accuracy": 0.9704,
+  "precision": 0.9837,
+  "recall": 0.9583,
+  "f1": 0.9708,
+  "roc_auc": 0.9934,
+  "vrais_negatifs": 1692,
+  "faux_positifs": 29,
+  "faux_negatifs": 76,
+  "vrais_positifs": 1748,
+  "n_train": 18289,
+  "n_val": 3030,
+  "n_test": 3545,
+  "type_modele": "simple_cnn",
+  "img_size": 96,
+  "epochs_effectuees": 10,
+  "duree_entrainement_min": 21.4,
+  "date": "2026-12-11T20:34:03"
+}

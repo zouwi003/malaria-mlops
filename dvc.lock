@@ -56,8 +56,8 @@ stages:
       size: 3924
     - path: src/split_data.py
       hash: md5
-      md5: a746108dffbaf88ab91066992bbc4ee5
-      size: 5353
+      md5: c149742dca9dd4af8eabc0656ec5581c
+      size: 5548
     params:
       params.yaml:
         data.max_per_class:
@@ -71,3 +71,114 @@ stages:
       md5: 39ee106d275cd2fc38ca46d679fbf71b.dir
       size: 2417534
       nfiles: 4
+  make_drift:
+    cmd: python -m src.make_drift
+    deps:
+    - path: data/raw/cell_images
+      hash: md5
+      md5: 66999315fe099c72be81b64a2099bdf1.dir
+      size: 350952589
+      nfiles: 27560
+    - path: data/splits/production_pool.csv
+      hash: md5
+      md5: 12ccf97baf012e5b6bccadff4c85260b
+      size: 238885
+    - path: src/make_drift.py
+      hash: md5
+      md5: 49fc3fa9822ef5df5ab3d0abcd67b4be
+      size: 3247
+    params:
+      params.yaml:
+        data.random_state: 42
+        drift:
+          n_images: 600
+          brightness_factor: 0.6
+          blur_radius: 1.5
+    outs:
+    - path: data/new
+      hash: md5
+      md5: 6bc68429b008ae312ce0e0c0e7c26d9c.dir
+      size: 6414289
+      nfiles: 601
+  assemble:
+    cmd: python -m src.assemble_data
+    deps:
+    - path: data/new
+      hash: md5
+      md5: 6bc68429b008ae312ce0e0c0e7c26d9c.dir
+      size: 6414289
+      nfiles: 601
+    - path: data/splits
+      hash: md5
+      md5: 39ee106d275cd2fc38ca46d679fbf71b.dir
+      size: 2417534
+      nfiles: 4
+    - path: src/assemble_data.py
+      hash: md5
+      md5: 1e1e9ebf7d49b0bd34d04c5006bc4a9c
+      size: 2668
+    - path: src/split_data.py
+      hash: md5
+      md5: c149742dca9dd4af8eabc0656ec5581c
+      size: 5548
+    params:
+      params.yaml:
+        data.include_production: false
+        data.random_state: 42
+        data.test_size: 0.15
+        data.val_size: 0.15
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 59393950f55d00d076e7a00bab30f3f2.dir
+      size: 2302993
+      nfiles: 3
+  train:
+    cmd: python -m src.train
+    deps:
+    - path: data/new
+      hash: md5
+      md5: 6bc68429b008ae312ce0e0c0e7c26d9c.dir
+      size: 6414289
+      nfiles: 601
+    - path: data/processed
+      hash: md5
+      md5: 59393950f55d00d076e7a00bab30f3f2.dir
+      size: 2302993
+      nfiles: 3
+    - path: data/raw/cell_images
+      hash: md5
+      md5: 66999315fe099c72be81b64a2099bdf1.dir
+      size: 350952589
+      nfiles: 27560
+    - path: src/train.py
+      hash: md5
+      md5: 9a661ad91d6fe629fa566b0d76b00c0a
+      size: 13402
+    params:
+      params.yaml:
+        data.random_state: 42
+        model:
+          type: simple_cnn
+          img_size: 96
+          batch_size: 32
+          epochs: 10
+          early_stopping_patience: 3
+          learning_rate: 0.001
+          fine_tune_layers: 20
+          fine_tune_epochs: 3
+          fine_tune_lr: 1e-05
+        quality_gate:
+          min_recall: 0.95
+          min_accuracy: 0.94
+        runtime:
+          threads: 8
+    outs:
+    - path: models/malaria.keras
+      hash: md5
+      md5: 3607292fc07d1b86a2eecf23e386b246
+      size: 1271369
+    - path: reports/metrics.json
+      hash: md5
+      md5: 7729fd669baf50ad4e29c3ce22669e08
+      size: 400
