@@ -1,0 +1,14 @@
+{
+  "quantification": "float16",
+  "taille_keras_mo": 1.271,
+  "taille_tflite_mo": 0.205,
+  "reduction_taille": 0.8385,
+  "accuracy_keras": 0.9704,
+  "accuracy_tflite": 0.9704,
+  "recall_keras": 0.9583,
+  "recall_tflite": 0.9583,
+  "perte_accuracy": 0.0,
+  "accord_keras_tflite": 1.0,
+  "ecart_proba_max": 0.0022,
+  "n_test": 3545
+}

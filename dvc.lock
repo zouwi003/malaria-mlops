@@ -182,3 +182,44 @@ stages:
       hash: md5
       md5: 7729fd669baf50ad4e29c3ce22669e08
       size: 400
+  export:
+    cmd: python -m src.export_tflite
+    deps:
+    - path: data/processed
+      hash: md5
+      md5: 59393950f55d00d076e7a00bab30f3f2.dir
+      size: 2302993
+      nfiles: 3
+    - path: data/raw/cell_images
+      hash: md5
+      md5: 66999315fe099c72be81b64a2099bdf1.dir
+      size: 350952589
+      nfiles: 27560
+    - path: models/malaria.keras
+      hash: md5
+      md5: 3607292fc07d1b86a2eecf23e386b246
+      size: 1271369
+    - path: src/export_tflite.py
+      hash: md5
+      md5: bc2e182803375ce63fefd886e2ca1757
+      size: 7672
+    - path: src/train.py
+      hash: md5
+      md5: 9a661ad91d6fe629fa566b0d76b00c0a
+      size: 13402
+    params:
+      params.yaml:
+        data.random_state: 42
+        export:
+          quantization: float16
+          max_accuracy_drop: 0.01
+        model.img_size: 96
+    outs:
+    - path: models/malaria.tflite
+      hash: md5
+      md5: 1063d62a3c4ca886782bb597fef63c37
+      size: 205348
+    - path: reports/export_metrics.json
+      hash: md5
+      md5: 6ecd8ea05e3f33ab675b533bffc146fb
+      size: 332

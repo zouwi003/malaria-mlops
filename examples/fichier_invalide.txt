@@ -1,0 +1,2 @@
+Ceci n'est pas une image.
+Ce fichier sert à vérifier que l'API répond 400 quand on lui envoie autre chose qu'une image.

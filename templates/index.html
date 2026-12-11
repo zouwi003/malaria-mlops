@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Détection du paludisme — malaria-mlops</title>
+  <!-- Tout est dans ce fichier (pas de bibliothèque externe) : la page marche sans internet, y compris dans Docker. -->
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+    .sous-titre { color: #555; margin-top: 0; }
+    .avertissement { background: #fff4d6; border: 1px solid #e0b84c; border-radius: 6px; padding: .75rem 1rem; font-size: .9rem; }
+    form { margin: 1.5rem 0; display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+    button { padding: .5rem 1.25rem; font-size: 1rem; cursor: pointer; }
+    #apercu { display: none; max-width: 200px; max-height: 200px; border: 1px solid #ccc; border-radius: 6px; image-rendering: pixelated; }
+    #resultat { display: none; margin-top: 1rem; padding: 1rem; border-radius: 6px; color: #fff; font-size: 1.1rem; }
+    #resultat.infectee { background: #c0392b; }   /* rouge */
+    #resultat.saine { background: #27ae60; }      /* vert */
+    #resultat.erreur { background: #7f8c8d; }     /* gris */
+    .details { font-size: .85rem; opacity: .9; margin-top: .25rem; }
+  </style>
+</head>
+<body>
+  <h1>Détection du paludisme</h1>
+  <p class="sous-titre">Envoyez l'image d'une cellule sanguine : le modèle indique si elle semble infectée par <em>Plasmodium</em>.</p>
+
+  <p class="avertissement">
+    ⚠️ <strong>Projet académique.</strong> Ce n'est <strong>pas</strong> un dispositif médical :
+    le résultat ne doit en aucun cas servir à poser un diagnostic.
+  </p>
+
+  <form id="formulaire">
+    <input type="file" id="image" name="image" accept="image/*" required>
+    <button type="submit">Analyser</button>
+  </form>
+
+  <img id="apercu" alt="Aperçu de l'image choisie">
+  <div id="resultat"></div>
+
+  <script>
+    const champ = document.getElementById("image");
+    const apercu = document.getElementById("apercu");
+    const resultat = document.getElementById("resultat");
+
+    // Aperçu de l'image dès qu'elle est choisie (avant l'envoi).
+    champ.addEventListener("change", () => {
+      resultat.style.display = "none";
+      const fichier = champ.files[0];
+      if (fichier) {
+        apercu.src = URL.createObjectURL(fichier);
+        apercu.style.display = "block";
+      }
+    });
+
+    // Envoi à l'API /predict, puis affichage en rouge (infectée) ou vert (saine).
+    document.getElementById("formulaire").addEventListener("submit", async (e) => {
+      e.preventDefault();                       // pas de rechargement de la page
+      const donnees = new FormData();
+      donnees.append("image", champ.files[0]);
+      resultat.className = "";
+      resultat.textContent = "Analyse en cours…";
+      resultat.style.display = "block";
+      try {
+        const reponse = await fetch("/predict", { method: "POST", body: donnees });
+        const json = await reponse.json();
+        if (!reponse.ok) {
+          resultat.className = "erreur";
+          resultat.textContent = "Erreur : " + json.erreur;
+          return;
+        }
+        const pourcent = (json.probabilite_infection * 100).toFixed(1);
+        resultat.className = json.prediction;
+        resultat.innerHTML = (json.prediction === "infectee" ? "🦠 Cellule <strong>infectée</strong>" : "✅ Cellule <strong>saine</strong>")
+          + `<div class="details">Probabilité d'infection : ${pourcent} % — modèle ${json.version_modele}</div>`;
+      } catch (err) {
+        resultat.className = "erreur";
+        resultat.textContent = "Erreur de connexion à l'API.";
+      }
+    });
+  </script>
+</body>
+</html>

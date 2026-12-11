@@ -60,4 +60,15 @@
 | **F1** | Moyenne (harmonique) entre précision et rappel : un seul chiffre qui résume les deux. | Dans `metrics.json`. |
 | **ROC AUC** | Note entre 0,5 (hasard) et 1 (parfait) de la capacité du modèle à classer les infectées au-dessus des saines, quel que soit le seuil. | Dans `metrics.json`. |
 | **Porte de qualité (quality gate)** | Un contrôle automatique : si les métriques sont sous les seuils, le script échoue (code 1) et le modèle n'est pas déployé. | `quality_gate` dans `params.yaml`, vérifié à la fin de `train.py`. |
+| **Quantification** | Stocker les poids du modèle avec moins de bits (ex. 16 au lieu de 32) pour le rendre plus léger, au risque d'une petite perte de précision. | `quantization: float16` : 1,27 Mo → 0,2 Mo, 0 perte d'accuracy. |
+| **Interpréteur TFLite** | Le moteur qui exécute un fichier `.tflite` : on lui donne une image, il renvoie la prédiction. | `Interpreter` de `ai-edge-litert`, chargé une seule fois dans `predict.py`. |
+| **API** | Un programme qui attend des demandes (requêtes) et y répond, ici par le réseau : on lui envoie une image, elle renvoie la prédiction. | `src/app.py`. |
+| **Flask** | Une bibliothèque Python légère pour créer des API et des sites web. | `app = Flask(__name__)` dans `app.py`. |
+| **Route (endpoint)** | Une « adresse » de l'API, associée à une fonction. | `/health`, `/predict`, `/metrics`. |
+| **GET / POST** | Les deux types de requêtes HTTP les plus courants : GET pour lire une information, POST pour envoyer des données. | `GET /health`, `POST /predict` (envoi d'une image). |
+| **JSON** | Un format texte de données `{"clé": valeur}`, lisible par les humains et par tous les langages. | `{"prediction": "infectee", "probabilite_infection": 0.966, ...}`. |
+| **Code HTTP** | Le nombre qui résume la réponse : 200 = OK, 400 = la requête est mauvaise (erreur du client), 500 = erreur du serveur. | `/predict` avec un fichier texte → 400. |
+| **multipart/form-data** | La façon d'envoyer un fichier dans une requête HTTP (comme un formulaire web avec pièce jointe). | `curl -F "image=@examples/cellule_saine.png"`. |
+| **Port / localhost** | `localhost` = « cette machine » ; le port est le numéro de la « porte » sur laquelle le programme écoute. | `http://localhost:5000`. |
+| **curl** | Un outil en ligne de commande pour envoyer des requêtes HTTP, sans navigateur. | `curl http://localhost:5000/health`. |
 | **TFLite** | Format compact d'un modèle TensorFlow, prévu pour les petites machines (téléphone, PC de terrain). | `models/malaria.tflite`, produit par l'étape `export`. |

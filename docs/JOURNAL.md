@@ -201,3 +201,54 @@
 - *Pourquoi le rappel plutôt que l'accuracy ?* → Un faux négatif = un patient infecté renvoyé chez lui sans traitement. Une fausse alerte = un contrôle supplémentaire. Le rappel mesure directement les infectés trouvés.
 - *Votre rappel (0,958) est juste au-dessus du seuil : est-ce solide ?* → C'est juste. Pistes : MobileNetV2 (séance 6), plus d'epochs (l'EarlyStopping ne s'est pas déclenché), ou un seuil de décision plus bas que 0,5 pour trouver plus d'infectées au prix de quelques fausses alertes.
 - *Pourquoi ne pas avoir utilisé Colab ?* → Règle fixée à l'avance : passer sur Colab si une epoch dépassait 8 minutes. Mesuré : ~2 minutes. Tout reste donc reproductible sur une seule machine.
+
+---
+
+## Séance 4 — Export TFLite et API Flask avec page d'upload (2026-12-11)
+
+**Objectif :** transformer le modèle en service utilisable : format léger (TFLite), API web, page d'upload, journal des prédictions.
+
+**Ce qu'on a fait :**
+- `export_tflite.py` + étape DVC `export` (les 7 étapes du pipeline sont actives).
+- `predict.py` (chargement unique du modèle), `app.py` (4 routes), `templates/index.html`.
+- `examples/` : 2 vraies cellules du jeu de test + un fichier texte invalide.
+- Tests avec le client de test Flask (4 réponses 200, 4 erreurs 400), puis démonstration réelle : navigateur + `curl`.
+
+**Fichiers créés/modifiés :**
+- `src/export_tflite.py` → conversion float16 (via SavedModel), réévaluation Keras vs TFLite sur le test, `reports/export_metrics.json`, code 1 si la perte > 0,01.
+- `src/predict.py` → `predire(image)` et `caracteristiques_image(image)` (luminosité, contraste, netteté, ratio rouge/bleu) ; runtime `ai-edge-litert`, repli sur TensorFlow.
+- `src/app.py` → `/`, `/health`, `/predict`, `/metrics` ; 400 si fichier absent, vide, pas une image ou > 5 Mo ; journal `logs/predictions.csv` (chemin modifiable par variable d'environnement, pour les tests).
+- `templates/index.html` → upload, aperçu, résultat rouge/vert, mention « projet académique » ; aucune ressource externe.
+- `examples/cellule_infectee.png` (patient C70P31, test), `examples/cellule_saine.png` (patient C219, test), `examples/fichier_invalide.txt`.
+- `dvc.yaml` → étape `export`.
+
+**Commandes clés :**
+- `dvc repro` → ne relance que `export` (tout le reste est à jour).
+- `python -m src.app` → démarre l'API sur le port 5000.
+- `curl -F "image=@fichier" http://localhost:5000/predict` → envoie une image à l'API.
+- `curl -i ...` → affiche aussi le code HTTP de la réponse.
+- `curl http://localhost:5000/health` et `/metrics` → état du service et compteurs.
+
+**Résultats :**
+- Export : 1,271 Mo → **0,205 Mo (−84 %)** ; accuracy 0,9704 et rappel 0,9583 **identiques** ; même prédiction sur 100 % des 3 545 images de test (écart de probabilité max 0,0022) ; ~30 s.
+- `predict.py` : 97,2 % de bonnes réponses sur 600 images de test avec la préparation Pillow de l'API ; **3,3 ms par image**.
+- API : `cellule_infectee.png` → infectee (0,966) ; `cellule_saine.png` → saine (0,005) ; fichier texte → 400 ; version servie `simple_cnn-1063d62a`.
+
+**Captures :** S4-01_export_tflite.png, S4-02_api_demarrage.png, S4-03_page_web_infectee.png, S4-04_page_web_saine.png, S4-05_curl_predict.png, S4-06_curl_erreur_400.png, S4-07_health_metrics.png, S4-08_log_predictions.png
+
+**Problèmes rencontrés et solutions :**
+- Conversion TFLite refusée : `'tf.StatelessRandomUniformV2' op is neither a custom op nor a flex op`. Cause : les couches d'augmentation (RandomFlip, RandomRotation) contiennent des opérations aléatoires non supportées par TFLite. Solution : reconstruire le modèle sans la couche d'augmentation (mêmes poids) avant la conversion ; `train.py` inchangé, donc pas de réentraînement.
+- Flask renvoie 413 pour un fichier trop gros ; le cahier des charges demande 400 → gestionnaire d'erreur dédié.
+- Avertissement Flask « development server » : normal pour une démonstration ; pour une vraie production on utiliserait un serveur comme gunicorn (à discuter en séance 7).
+
+**🎤 À dire en présentation :**
+- « Le modèle est converti en TFLite avec une quantification float16 : il passe de 1,27 Mo à 0,2 Mo, sans perdre un seul point d'accuracy. »
+- « L'export est lui aussi contrôlé : il réévalue le modèle sur le jeu de test et refuse la conversion si la précision baisse de plus d'un point. »
+- « L'API Flask n'utilise pas TensorFlow mais un petit runtime, ai-edge-litert : une prédiction prend environ 3 millisecondes. »
+- « L'API refuse proprement les mauvaises entrées avec un code 400 : fichier absent, vide, trop gros ou qui n'est pas une image. »
+- « Chaque prédiction est journalisée avec 4 mesures de l'image : c'est ce qui permettra de détecter une dérive en séance 8. »
+
+**Questions possibles du jury :**
+- *Pourquoi TFLite plutôt que le modèle Keras dans l'API ?* → Pas besoin de TensorFlow (500 Mo) dans le conteneur, modèle 6 fois plus petit, utilisable sur des machines modestes de terrain ; et on a vérifié qu'il donne exactement les mêmes réponses.
+- *Comment savez-vous que la page web et l'entraînement préparent l'image de la même façon ?* → La normalisation est dans le modèle lui-même ; l'API ne fait que redimensionner. Vérifié : 97,2 % de bonnes réponses avec la préparation de l'API, comme à l'entraînement.
+- *Que se passe-t-il si on envoie un PDF renommé en .png ?* → L'API n'utilise pas l'extension : elle essaie d'ouvrir le fichier comme image ; s'il est illisible → 400.

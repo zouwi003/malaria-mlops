@@ -10,8 +10,7 @@
 # "dvc repro" compare tout ça avec dvc.lock et ne relance que
 # les étapes dont quelque chose a changé.
 #
-# Les étapes encore en commentaire seront activées quand
-# leur script existera (séance 4).
+# Les 7 étapes sont actives depuis la séance 4.
 # =============================================================
 
 stages:
@@ -106,20 +105,21 @@ stages:
       - reports/metrics.json:
           cache: false
 
-  # ---- Étape suivante : activée à la séance 4 ----
-
-#   # 7) Conversion en TFLite + vérification de la perte de précision
-#   export:
-#     cmd: python -m src.export_tflite
-#     deps:
-#       - src/export_tflite.py
-#       - models/malaria.keras
-#       - data/processed
-#     params:
-#       - export
-#       - model.img_size
-#     outs:
-#       - models/malaria.tflite
-#     metrics:
-#       - reports/export_metrics.json:
-#           cache: false
+  # 7) Conversion en TFLite + vérification de la perte de précision (code 1 si trop de perte)
+  export:
+    cmd: python -m src.export_tflite
+    deps:
+      - src/export_tflite.py
+      - src/train.py               # export réutilise la lecture d'images de train.py
+      - models/malaria.keras
+      - data/processed
+      - data/raw/cell_images
+    params:
+      - export
+      - model.img_size
+      - data.random_state          # échantillon de calibration (quantification int8)
+    outs:
+      - models/malaria.tflite
+    metrics:
+      - reports/export_metrics.json:
+          cache: false
