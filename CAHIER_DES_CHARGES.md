@@ -28,7 +28,7 @@ Ce projet reprend l'architecture du projet du professeur (`lung-tumor-mlops` : p
 
 | Élément | Valeur |
 |---|---|
-| Système | Windows + Ubuntu 24.04 (WSL 2), VS Code connecté à WSL. Distribution WSL nommée **« Ubuntu »** (et non « Ubuntu-24.04 »), utilisateur `nanazou` |
+| Système | Windows + Ubuntu 24.04 (WSL 2), VS Code connecté à WSL. Distribution WSL du projet : **`Ubuntu-24.04`** (vérifié avec `wsl.exe -l -v` ; une autre distribution nommée « Ubuntu » existe sur le PC mais n'est pas utilisée), utilisateur `nanazou` |
 | Dossier du projet | `~/projets/malaria-mlops` (jamais dans `/mnt/c`) |
 | Python | 3.12, environnement virtuel `venv/` |
 | Outils | Git, DVC 3.x, Docker Desktop (intégration WSL) |
@@ -255,7 +255,7 @@ Chaque prédiction est ajoutée à `logs/predictions.csv` : horodatage, nom du f
 | S1-05_params_dvc_yaml.png | `params.yaml` ouvert dans VS Code |
 | S1-06_github_depot.png | Page GitHub du dépôt après le premier push |
 
-**Acceptation :** dépôt sur GitHub, `dvc --version` répond, cadre « WSL: Ubuntu » visible. **Commit :** `Initialisation du projet : arborescence, paramètres, Git et DVC`
+**Acceptation :** dépôt sur GitHub, `dvc --version` répond, cadre « WSL: Ubuntu-24.04 » visible. **Commit :** `Initialisation du projet : arborescence, paramètres, Git et DVC`
 
 ### Séance 2 — Données
 
